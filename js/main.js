@@ -24,7 +24,15 @@ PR.setDb=function(db,o){o=o||{};PR.db=db;PR.fixShape(db);PR.warnings=o.warnings|
   PR.resetHistory();ST.dirty=!!o.dirty;ST.sinceSave=0;PR.renderAll();renderBanner();paintPill(ST.status())};
 
 /* ---------- save state pill and banner ---------- */
-function paintPill(s){var e=$("#saveState");e.textContent=s.text;e.className="pill "+s.kind;var sb=$("#saveBtn");sb.classList.toggle("alert",s.kind==="dirty"||s.kind==="nofile"&&ST.dirty)}
+function hhmm(t){var d=new Date(t);return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+function paintPill(s){var e=$("#saveState");e.textContent=s.text;e.className="pill "+s.kind;var sb=$("#saveBtn");sb.classList.toggle("alert",s.kind==="dirty"||s.kind==="nofile"&&ST.dirty);
+  var sub=$("#saveSub");if(sub)sub.textContent=ST.fileName?ST.fileName+(ST.lastSaved?" | saved "+hhmm(ST.lastSaved):""):(PR.db&&PR.db.projects.length?"Press Save to create the Excel file":"Autosaves into your Excel file")}
+function lb(t){return '<span class="lb">'+t+'</span>'}
+function paintButtons(){var I=PR.icon;$("#menuBtn").innerHTML=I("menu",20);$("#undoBtn").innerHTML=I("undo");$("#redoBtn").innerHTML=I("redo");
+  $("#openBtn").innerHTML=I("open")+lb("Open");$("#saveAsBtn").innerHTML=lb("Save as");$("#exportBtn").innerHTML=I("export")+lb("Export");$("#saveBtn").innerHTML=I("save")+lb("Save");
+  $("#setBtn").innerHTML=I("sliders");$("#helpBtn").innerHTML=I("help");paintTheme()}
+function paintTheme(){var t=document.documentElement.dataset.theme,dark=t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme:dark)").matches);$("#themeBtn").innerHTML=PR.icon(dark?"sun":"moon");$("#themeBtn").title=dark?"Switch to light":"Switch to dark"}
+function toggleTheme(){var t=document.documentElement.dataset.theme,dark=t==="dark"||(!t&&matchMedia("(prefers-color-scheme:dark)").matches),n=dark?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem("pr-theme",n)}catch(e){}paintTheme();if(PR.db)PR.renderAll()}
 var bannerNote=null;
 function renderBanner(){var b=$("#banner"),s=ST.status(),h="",has=PR.db&&PR.db.projects.length;
   if(s.kind==="conflict")h='<span><b>'+esc(ST.fileName)+'</b> was changed outside the app, for example in Excel. Autosave is paused.</span><button class="tb" id="bkLoad">Load the file\'s version</button><button class="tb" id="bkKeep">Keep mine and overwrite the file</button>';
@@ -57,13 +65,13 @@ async function doSave(pick){
 PR.doSave=doSave;
 
 /* ---------- clicks ---------- */
-function selectProject(id){st.projId=id;if(st.view==="portfolio")st.view="gantt";st.area="All";st.hide={};st.collapsed={};PR.closePanel();PR.renderAll();document.body.classList.remove("sbopen")}
+function selectProject(id){window.scrollTo(0,0);st.projId=id;if(st.view==="portfolio")st.view="gantt";st.area="All";st.hide={};st.collapsed={};PR.closePanel();PR.renderAll();document.body.classList.remove("sbopen")}
 function setTop(){var h=$(".top").offsetHeight;document.documentElement.style.setProperty("--toph",h+"px")}window.addEventListener("resize",setTop);setTop();
 document.addEventListener("click",function(ev){
-  var t=ev.target;PR.hideTip();if(document.body.classList.contains("sbopen")&&!t.closest("#side")&&!t.closest("#menuBtn"))document.body.classList.remove("sbopen");if(PR.presenting())return;
+  var t=ev.target;PR.hideTip();if(document.body.classList.contains("sbopen")&&!t.closest("#rail")&&!t.closest("#menuBtn"))document.body.classList.remove("sbopen");if(PR.presenting())return;
   if(PR.suppressClick){PR.suppressClick=false;return}
   /* banner */
-  if(t.id==="bkSave"||t.id==="saveBtn"){return doSave(false)}
+  if(t.id==="bkSave"||t.closest("#saveBtn")){return doSave(false)}
   if(t.id==="bkRe"){ST.reconnect().then(function(r){if(r&&r.db&&!ST.dirty){PR.setDb(r.db,{warnings:r.warnings})}PR.toast("Reconnected. Autosave is on.");renderBanner()}).catch(function(e){PR.toast("Could not reconnect: "+(e&&e.message||e),"err")});return}
   if(t.id==="bkLoad"){ST.readHandle().then(function(r){ST.conflict=false;PR.setDb(r.db,{warnings:r.warnings});PR.toast("Loaded the file's version.")});return}
   if(t.id==="bkKeep"){ST.conflict=false;doSave(false);return}
@@ -74,17 +82,17 @@ document.addEventListener("click",function(ev){
   if(t.closest("#saveAsBtn"))return doSave(true);
   if(t.closest("#exportBtn")||t.id==="exportBtn2"){if(!PR.db.projects.length){PR.toast("Nothing to export yet.","err");return}return PR.exportDialog()}
   if(t.closest("#setBtn"))return PR.settingsDialog();
-  if(t.closest("#helpBtn"))return helpDialog();
+  if(t.closest("#helpBtn"))return helpDialog();if(t.closest("#themeBtn"))return toggleTheme();
   if(t.closest("#undoBtn"))return PR.undo();if(t.closest("#redoBtn"))return PR.redo();
   if(t.closest("#menuBtn")){document.body.classList.toggle("sbopen");return}
   if(t.closest("#installBtn")&&deferred){deferred.prompt();deferred=null;$("#installBtn").hidden=true;return}
   if(t.closest("#wNew,#newProj,#newProj2,#newProj3"))return PR.projectDialog(null);
   if(t.id==="wSample"){PR.setDb(PR.sample(),{});PR.msg("This is invented sample data. Edit anything, or press Settings and start your own project.","ok");return}
   /* side + cards */
-  var go=t.closest("[data-go]");if(go){st.view="portfolio";PR.closePanel();PR.renderAll();document.body.classList.remove("sbopen");return}
+  var go=t.closest("[data-go]");if(go){window.scrollTo(0,0);st.view="portfolio";PR.closePanel();PR.renderAll();document.body.classList.remove("sbopen");return}
   var li=t.closest("li[data-act]");if(li){selectProject(li.dataset.proj);st.view="actions";PR.renderAll();return}
   var pj=t.closest("[data-proj]");
-  if(pj&&(pj.matches("button.sd")||pj.matches(".card"))){selectProject(pj.dataset.proj);return}
+  if(pj&&(pj.matches("button.sd")||pj.matches(".card")||pj.matches(".ov-lane"))){selectProject(pj.dataset.proj);return}
   /* ribbon */
   var vb=t.closest("#viewCtl button");if(vb){st.view=vb.dataset.v;PR.renderAll();return}
   var sb=t.closest("#stageCtl button");if(sb){var k=sb.dataset.s;if(st.hide[k])delete st.hide[k];else st.hide[k]=true;PR.renderAll();return}
@@ -113,7 +121,8 @@ document.addEventListener("keydown",function(ev){
   if((ev.ctrlKey||ev.metaKey)&&!inField&&ev.key.toLowerCase()==="z"){ev.preventDefault();ev.shiftKey?PR.redo():PR.undo();return}
   if((ev.ctrlKey||ev.metaKey)&&!inField&&ev.key.toLowerCase()==="y"){ev.preventDefault();PR.redo();return}
   if(ev.key==="Escape"&&st.open!=null&&!$(".modal"))PR.closePanel();
-  if((ev.key==="Enter"||ev.key===" ")&&ev.target.matches&&ev.target.matches(".nn li,.card")){ev.preventDefault();ev.target.click()}});
+  if(ev.key==="Escape"&&document.body.classList.contains("sbopen")){document.body.classList.remove("sbopen")}
+  if((ev.key==="Enter"||ev.key===" ")&&ev.target.matches&&ev.target.matches(".nn li,.card,.ov-lane")){ev.preventDefault();ev.target.click()}});
 document.addEventListener("change",function(ev){var t=ev.target;
   if(t.id==="areaSel"){st.area=t.value;PR.renderAll();return}
   if(t.id==="actDone"){st.actDone=t.checked;PR.renderAll();return}
@@ -137,7 +146,7 @@ function helpDialog(){PR.modal({title:"How this works",body:'<ul class="help"><l
 
 /* ---------- start ---------- */
 (async function boot(){
-  PR.db=PR.emptyDb();$("#undoBtn").disabled=true;$("#redoBtn").disabled=true;
+  PR.db=PR.emptyDb();paintButtons();paintPill(ST.status());$("#undoBtn").disabled=true;$("#redoBtn").disabled=true;
   $("#saveAsBtn").hidden=!ST.fsa;
   var init;try{init=await ST.init()}catch(e){init={}}
   var loaded=false;
