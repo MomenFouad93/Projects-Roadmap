@@ -45,7 +45,8 @@ ST.save=async function(opts){
         if(!opts.interactive){ST.saving=false;emit();return false}
         var h=await window.showSaveFilePicker({suggestedName:ST.fileName||safeName(),types:[{description:"Excel workbook",accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx"]}}]});
         ST.fh=h;ST.fileName=h.name;ST.needPerm=false;ST.conflict=false;ST.kvSet("fh",h)}
-      else{var p=await perm(!!opts.interactive);if(p!=="granted"){ST.needPerm=true;ST.saving=false;emit();return false}}
+      else{var p=await perm(!!opts.interactive);if(p!=="granted"){ST.needPerm=true;ST.saving=false;emit();return false}
+        if(!opts.force&&ST.lastMod){var f0=await ST.fh.getFile();if(f0.lastModified>ST.lastMod+1500){ST.conflict=true;ST.saving=false;emit();return false}}}
       var w=await ST.fh.createWritable();await w.write(blob);await w.close();
       var f=await ST.fh.getFile();ST.lastMod=f.lastModified;ST.fileName=ST.fh.name;ST.needPerm=false;ST.conflict=false}
     else{if(!opts.interactive){ST.saving=false;emit();return false}download(blob,ST.fileName||safeName());ST.fileName=ST.fileName||safeName()}
@@ -72,10 +73,11 @@ ST.reconnect=async function(){var p=await perm(true);if(p!=="granted")return nul
 
 /* once a second: autosave when dirty, and watch for the file being changed by someone else (Excel) */
 var checking=false;
+var tk=0;
 ST.tick=async function(){
-  ST.sinceSave++;var sec=Math.max(5,PR.db&&PR.db.settings.autosaveSec||20);
+  ST.sinceSave++;tk++;var sec=Math.max(5,PR.db&&PR.db.settings.autosaveSec||20);
   if(ST.dirty&&!ST.saving&&!ST.conflict&&ST.sinceSave>=sec&&ST.fh&&!ST.needPerm){try{await ST.save({})}catch(e){}}
-  if(ST.fh&&!ST.needPerm&&!ST.saving&&!checking&&ST.sinceSave%10===5){checking=true;
+  if(ST.fh&&!ST.needPerm&&!ST.saving&&!checking&&tk%5===0){checking=true;
     try{if(await perm(false)==="granted"){var f=await ST.fh.getFile();if(ST.lastMod&&f.lastModified>ST.lastMod+1500){ST.conflict=true;emit()}}}catch(e){}checking=false}};
 setInterval(function(){ST.tick()},1000);
 })();

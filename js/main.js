@@ -51,15 +51,16 @@ async function doOpen(){
   if(ST.fsa){try{var r=await ST.openPicker();afterLoad(r,ST.fileName)}catch(e){if(e&&e.name==="AbortError")return;openError(e)}}
   else{var f=$("#file");f.value="";f.click()}}
 async function doSave(pick){
-  try{if(ST.conflict&&!(await PR.confirm("The Excel file was changed outside the app. Saving overwrites those changes with what you see here. Continue?","Overwrite the file",true)))return;
-    var ok=await ST.save({interactive:true,pick:!!pick});if(ok)PR.toast(ST.fsa?"Saved to "+ST.fileName+".":"Excel file downloaded. Open it with Open Excel to continue later.")}
+  var forced=false;try{if(ST.conflict){if(!(await PR.confirm("The Excel file was changed outside the app. Saving overwrites those changes with what you see here. Continue?","Overwrite the file",true)))return;forced=true}
+    var ok=await ST.save({interactive:true,pick:!!pick,force:forced});if(!ok&&ST.conflict)PR.toast("The Excel file was changed outside the app. Use the bar at the top to load its version or keep yours.","err");if(ok)PR.toast(ST.fsa?"Saved to "+ST.fileName+".":"Excel file downloaded. Open it with Open Excel to continue later.")}
   catch(e){PR.toast("Could not save: "+(e&&e.message||e)+(ST.fsa?" Try Save as to choose another place.":""),"err")}}
 PR.doSave=doSave;
 
 /* ---------- clicks ---------- */
 function selectProject(id){st.projId=id;if(st.view==="portfolio")st.view="gantt";st.area="All";st.hide={};st.collapsed={};PR.closePanel();PR.renderAll();document.body.classList.remove("sbopen")}
+function setTop(){var h=$(".top").offsetHeight;document.documentElement.style.setProperty("--toph",h+"px")}window.addEventListener("resize",setTop);setTop();
 document.addEventListener("click",function(ev){
-  var t=ev.target;PR.hideTip();if(PR.presenting())return;
+  var t=ev.target;PR.hideTip();if(document.body.classList.contains("sbopen")&&!t.closest("#side")&&!t.closest("#menuBtn"))document.body.classList.remove("sbopen");if(PR.presenting())return;
   if(PR.suppressClick){PR.suppressClick=false;return}
   /* banner */
   if(t.id==="bkSave"||t.id==="saveBtn"){return doSave(false)}
@@ -77,7 +78,7 @@ document.addEventListener("click",function(ev){
   if(t.closest("#undoBtn"))return PR.undo();if(t.closest("#redoBtn"))return PR.redo();
   if(t.closest("#menuBtn")){document.body.classList.toggle("sbopen");return}
   if(t.closest("#installBtn")&&deferred){deferred.prompt();deferred=null;$("#installBtn").hidden=true;return}
-  if(t.id==="wNew"||t.id==="newProj"||t.id==="newProj2"||t.id==="newProj3")return PR.projectDialog(null);
+  if(t.closest("#wNew,#newProj,#newProj2,#newProj3"))return PR.projectDialog(null);
   if(t.id==="wSample"){PR.setDb(PR.sample(),{});PR.msg("This is invented sample data. Edit anything, or press Settings and start your own project.","ok");return}
   /* side + cards */
   var go=t.closest("[data-go]");if(go){st.view="portfolio";PR.closePanel();PR.renderAll();document.body.classList.remove("sbopen");return}
@@ -121,7 +122,7 @@ document.addEventListener("change",function(ev){var t=ev.target;
   var tr=t.closest&&t.closest("tr");if(!tr||!t.dataset.k||!t.closest(".grid")||t.closest(".modal"))return;var P=PR.P();if(!P)return;
   if(tr.dataset.a){var a=P.actions.filter(function(x){return x.id===tr.dataset.a})[0];if(!a)return;var k=t.dataset.k;a[k]=k==="due"?PR.fromIso(t.value):t.value;
     if(k==="status"||k==="due"){PR.changed("Edit action")}else PR.changed("Edit action",{soft:true});return}
-  if(tr.dataset.m&&tr.dataset.p!=null){var m=PR.findItem(P,tr.dataset.m),p=m&&m.ph[+tr.dataset.p];if(!p)return;PR.setPhaseField(p,t.dataset.k,t.value);PR.derive(P);
+  if(tr.dataset.m&&tr.dataset.p!=null){var m=PR.findItem(P,tr.dataset.m),p=m&&m.ph[+tr.dataset.p];if(!p)return;if(PR.setPhaseField(p,t.dataset.k,t.value)===false)return;PR.derive(P);
     if(t.dataset.k==="s"||t.dataset.k==="e"){$('[data-k="s"]',tr).value=PR.iso(p.s);$('[data-k="e"]',tr).value=PR.iso(p.e)}
     PR.changed("Edit "+m.name,{soft:true})}});
 document.addEventListener("dragover",function(e){e.preventDefault();document.body.classList.add("drag")});
@@ -132,7 +133,7 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 var deferred=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;$("#installBtn").hidden=false});
 window.addEventListener("appinstalled",function(){$("#installBtn").hidden=true});
 
-function helpDialog(){PR.modal({title:"How this works",body:'<ul class="help"><li><b>Everything is saved to one master Excel file</b> on your own device. Nothing is uploaded to a server.</li><li>The first <b>Save</b> asks where to create the file. After that the app saves by itself every '+PR.db.settings.autosaveSec+' seconds and when you press Ctrl+S.</li><li>Next time: open the app and press <b>Open Excel</b> (or Reconnect). The Excel file is the same one Excel opens, so you can also edit it there and reload it here.</li><li>Click any bar or row to edit it. <b>Drag a bar</b> on the Gantt to move it, drag its ends to change the dates.</li><li>Use <b>Phases</b> to change the steps of a project, <b>Settings</b> for teams, colours and extra fields, and <b>Export</b> for PDF, PowerPoint or a web page.</li><li>Ctrl+Z undoes, Ctrl+Y redoes.</li></ul><p class="sub">Safari on iPhone and iPad cannot write into a file by itself, so Save downloads the Excel file there.</p>',buttons:[{label:"Close",kind:"pri"}]})}
+function helpDialog(){PR.modal({title:"How this works",body:'<ul class="help"><li><b>Everything is saved to one master Excel file</b> on your own device. Nothing is uploaded to a server.</li><li>The first <b>Save</b> asks where to create the file. After that the app saves by itself every '+PR.db.settings.autosaveSec+' seconds and when you press Ctrl+S.</li><li>Next time: open the app and press <b>Open Excel</b> (or Reconnect). The Excel file is the same one Excel opens, so you can also edit it there and reload it here.</li><li>Click any bar or row to edit it. <b>Drag a bar</b> on the Gantt to move it, drag its ends to change the dates.</li><li>Use <b>Phases</b> to change the steps of a project, <b>Settings</b> for teams, colours and extra fields, and <b>Export</b> for PDF, PowerPoint or a web page.</li><li>Ctrl+Z undoes, Ctrl+Y redoes.</li></ul><p class="sub">Safari on iPhone and iPad cannot write into a file by itself, so Save downloads the Excel file there.</p><p class="sub">This is a planning tool, not a GMP record. It has no user identity, signatures or change history, so keep approvals and controlled documents in your QMS.</p>',buttons:[{label:"Close",kind:"pri"}]})}
 
 /* ---------- start ---------- */
 (async function boot(){

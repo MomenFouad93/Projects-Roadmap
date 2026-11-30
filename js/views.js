@@ -39,11 +39,11 @@ PR.renderHead=function(){
     brand.innerHTML=sty==="servier"?STAR+"<b>SERVIER</b><i>moved by you</i>":"Portfolio";$("#pTitle").textContent="All projects";document.title="Project Roadmap";
     var tot=PR.db.projects.reduce(function(a,p){return a+p.items.length},0),del=PR.db.projects.reduce(function(a,p){return a+PR.kpi(p).del},0);
     $("#pSub").textContent=n+" project"+(n===1?"":"s")+", "+tot+" "+PR.db.settings.itemLabel.toLowerCase()+"s";
-    $("#kpis").innerHTML=[["Projects",n],[PR.db.settings.itemLabel+"s",tot],["Late phases",del,del?"red":""]].map(kp).join("");return}
+    $("#kpis").innerHTML=[["Projects",n],[esc(PR.db.settings.itemLabel)+"s",tot],["Late phases",del,del?"red":""]].map(kp).join("");return}
   brand.innerHTML=sty==="servier"?STAR+"<b>SERVIER</b><i>moved by you</i>":esc(P.company||"Project");
   $("#pTitle").textContent=P.name;document.title=P.name+" | Project Roadmap";
   $("#pSub").textContent=[sty==="servier"?P.company:"",P.site,P.owner,P.updated!=null?"Updated "+fmtY(P.updated):""].filter(Boolean).join("  |  ");
-  var k=PR.kpi(P),pp=pctProject(P),it=[[PR.db.settings.itemLabel+"s",k.n],["Budget","EUR"===PR.db.settings.currency?"EUR "+Math.round(k.bud).toLocaleString("en-US"):PR.money(k.bud)]];
+  var k=PR.kpi(P),pp=pctProject(P),it=[[esc(PR.db.settings.itemLabel)+"s",k.n],["Budget","EUR"===PR.db.settings.currency?"EUR "+Math.round(k.bud).toLocaleString("en-US"):PR.money(k.bud)]];
   if(k.spent)it.push(["Spent",PR.money(k.spent)]);
   it.push(["Lines stopped now",k.stopNow,k.stopNow?"red":""],["Longest stop",k.longest?k.longest+" wks":"-"],["Next ready",k.next?fmt(k.next.ready):"-"]);
   if(pp!=null)it.push(["Time elapsed",pp+"%"]);if(k.del)it.push(["Late phases",k.del,"red"]);
@@ -120,7 +120,7 @@ function renderTime(P){
       '<div class="trk" style="width:'+W+'px"><button class="stp" data-m="'+m.id+'" data-stop="1" style="left:'+X(m.stop.s)+'px;width:'+Math.max(4,(m.stop.e-m.stop.s+1)*ppd-1)+'px" aria-label="Production stop"></button></div></div>'}
     if(m.ready!=null&&sb!=null){id++;rows+='<div class="r rm" data-m="'+m.id+'">'+cells(id,"Ready for production","0 days",fmtP(m.ready),fmtP(m.ready),m.ready<TODAY?"100%":"0%","")+
       '<div class="trk" style="width:'+W+'px"><button class="msd" data-m="'+m.id+'" data-rd="1" style="left:'+X(m.ready+.5)+'px" aria-label="Ready for production"></button><span class="blab" style="left:'+(X(m.ready+.5)+11)+'px">'+fmt(m.ready)+'</span></div></div>'}});
-  var head='<div class="gh"><div class="cols"><div class="c-id">#</div><div class="c-nm">Task name</div><div class="c-du">Duration</div><div class="c-st">Start</div><div class="c-fi">Finish</div><div class="c-pc">% done</div><div class="c-rs">Resources</div></div><div class="ts" style="width:'+W+'px"><div class="t1">'+t1+'</div><div class="t2">'+t2+'</div>'+(TODAY>=rg.a&&TODAY<rg.b?'<div class="tdl" style="left:'+tx+'px" title="Today"></div>':"")+'</div></div>';
+  var head='<div class="gh"><div class="cols"><div class="c-id">#</div><div class="c-nm">Phase</div><div class="c-du">Duration</div><div class="c-st">Start</div><div class="c-fi">Finish</div><div class="c-pc">% done</div><div class="c-rs">Executed by</div></div><div class="ts" style="width:'+W+'px"><div class="t1">'+t1+'</div><div class="t2">'+t2+'</div>'+(TODAY>=rg.a&&TODAY<rg.b?'<div class="tdl" style="left:'+tx+'px" title="Today"></div>':"")+'</div></div>';
   var keepY=$("#gp")?$("#gp").scrollTop:0,keepX=$("#gp")&&st._keepX!=null?st._keepX:null;
   $("#main").innerHTML='<div class="gp" id="gp"><div class="gx" style="width:max-content">'+head+'<div class="gb"><div class="gl" id="gl" style="width:'+W+'px">'+gl+(TODAY>=rg.a&&TODAY<rg.b?'<i class="now" style="left:'+tx+'px"></i>':"")+'</div>'+rows+'</div></div></div>';
   var gp=$("#gp"),colsW=gp.querySelector(".gh .cols").getBoundingClientRect().width;$("#gl").style.left=colsW+"px";
@@ -168,7 +168,9 @@ function renderTable(P){
   h+='</tbody></table></div><datalist id="dlCo">'+(S.companies||[]).map(function(c){return '<option value="'+esc(c)+'">'}).join("")+'</datalist>';
   $("#main").innerHTML=h}
 PR.setPhaseField=function(p,k,v){
-  if(k==="s"||k==="e"){p[k]=PR.fromIso(v);if(num(p.s)&&!num(p.e))p.e=p.s;if(num(p.e)&&!num(p.s)&&k==="e")p.s=p.e;if(num(p.s)&&num(p.e)&&p.e<p.s){if(k==="s")p.e=p.s;else p.s=p.e}}
+  if(k==="s"||k==="e"){var d=PR.fromIso(v);if(v!==""&&d==null)return false;
+    if(k==="s"){p.s=d;if(d==null)p.e=null;else if(!num(p.e)||p.e<d)p.e=d}
+    else{if(d==null)p.e=num(p.s)?p.s:null;else if(!num(p.s))p.s=d,p.e=d;else p.e=Math.max(d,p.s)}}
   else if(k==="pct"){var n=v===""?null:Math.max(0,Math.min(100,Math.round(+v)));p.pct=isNaN(n)?null:n}
   else if(k==="teams")p.teams=String(v).split(/[,;]/).map(function(x){return x.trim()}).filter(Boolean);
   else p[k]=v};

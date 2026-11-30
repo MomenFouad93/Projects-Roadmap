@@ -29,7 +29,7 @@ PR.projectDialog=function(P){
   var body='<div class="fgrid">'+inp("Project name","name",src.name,{wide:1,ph:"For example: Packaging line upgrade"})+inp("Company","company",src.company)+inp("Site / building","site",src.site)+inp("Project lead","owner",src.owner)+inp("Notes","notes",src.notes,{area:1,wide:1})+'</div>';
   if(isNew)body+='<p class="sub">New projects start with the standard pharma equipment phases (URS to PQ). You can change the phase list any time with the Phases button.</p>';
   var btns=[{label:"Cancel"}];
-  if(!isNew){btns.unshift({label:"Delete project",kind:"danger",onClick:function(m){return PR.confirm('Delete "'+P.name+'" with all its '+S.itemLabel.toLowerCase()+'s? This cannot be undone, except with Undo.',"Delete",true).then(function(ok){if(!ok)return false;m.close();PR.db.projects=PR.db.projects.filter(function(x){return x!==P});st.projId=PR.db.projects[0]&&PR.db.projects[0].id;if(!PR.db.projects.length)st.view="portfolio";PR.changed("Delete project");return false})}},
+  if(!isNew){btns.unshift({label:"Delete project",kind:"danger",onClick:function(m){return PR.confirm('Delete "'+P.name+'" with all its '+S.itemLabel.toLowerCase()+'s? You can bring it back with Undo until you close the app.',"Delete",true).then(function(ok){if(!ok)return false;m.close();PR.db.projects=PR.db.projects.filter(function(x){return x!==P});st.projId=PR.db.projects[0]&&PR.db.projects[0].id;if(!PR.db.projects.length)st.view="portfolio";PR.changed("Delete project");return false})}},
     {label:"Duplicate",onClick:function(m){var c=JSON.parse(JSON.stringify(P));c.id=PR.uid();c.name=PR.uniqueName(PR.db.projects,P.name+" copy");c.items.forEach(function(it){it.id=PR.uid()});c.actions=[];PR.db.projects.push(c);st.projId=c.id;st.view="gantt";PR.changed("Duplicate project");PR.toast("Duplicated as "+c.name)}})}
   btns.push({label:isNew?"Create project":"Save",kind:"pri",onClick:function(m){var g=function(k){return $('[data-k="'+k+'"]',m.body).value.trim()},name=g("name");
     if(!name){PR.toast("Give the project a name.","err");return false}
@@ -70,15 +70,15 @@ function drawPanel(){
   var keep=$("#panel .pb")?$("#panel .pb").scrollTop:0;$("#panel").innerHTML=h;if($("#panel .pb"))$("#panel .pb").scrollTop=keep}
 function setItemField(m,k,v){
   if(k==="name"){var P=PR.P();m.name=PR.uniqueName(P.items,v.trim()||"Unnamed",m);return}
-  if(k==="budget"||k==="spent"){var n=v.trim()===""?"":+v;m[k]=v.trim()===""?"":(isNaN(n)?v.trim():n);return}
-  if(k==="stopFrom"||k==="stopTo"){m[k]=PR.fromIso(v);if(num(m.stopFrom)&&num(m.stopTo)&&m.stopTo<m.stopFrom){if(k==="stopFrom")m.stopTo=m.stopFrom;else m.stopFrom=m.stopTo}return}
-  if(k.indexOf("cf:")===0){var f=PR.db.settings.fields.filter(function(x){return x.id===k.slice(3)})[0];if(f)m.cf[f.id]=f.type==="date"?PR.fromIso(v):f.type==="number"?(v===""?null:+v):v;return}
+  if(k==="budget"||k==="spent"){var tv=v.trim().replace(/,/g,""),n=tv===""?"":+tv;m[k]=tv===""?"":(isNaN(n)?v.trim():n);return}
+  if(k==="stopFrom"||k==="stopTo"){if(v!==""&&PR.fromIso(v)==null)return;m[k]=PR.fromIso(v);if(num(m.stopFrom)&&num(m.stopTo)&&m.stopTo<m.stopFrom){if(k==="stopFrom")m.stopTo=m.stopFrom;else m.stopFrom=m.stopTo}return}
+  if(k.indexOf("cf:")===0){var f=PR.db.settings.fields.filter(function(x){return x.id===k.slice(3)})[0];if(f&&f.type==="date"&&v!==""&&PR.fromIso(v)==null)return;if(f)m.cf[f.id]=f.type==="date"?PR.fromIso(v):f.type==="number"?(v===""?null:+v):v;return}
   m[k]=v}
 function onPanelEdit(ev){
   var t=ev.target,k=t.dataset.k;if(!k)return;var g=t.closest("[data-scope]");if(!g)return;
   var P=PR.P(),m=PR.findItem(P,st.open);if(!m)return;var isText=(t.tagName==="INPUT"&&t.type!=="date"&&t.type!=="checkbox")||t.tagName==="TEXTAREA";
   if(ev.type==="input"&&!isText)return;if(ev.type==="change"&&isText&&k!=="name")return;
-  if(g.dataset.scope==="item")setItemField(m,k,t.value);else{var p=m.ph[+g.dataset.p];PR.setPhaseField(p,k,t.value);
+  if(g.dataset.scope==="item")setItemField(m,k,t.value);else{var p=m.ph[+g.dataset.p];if(PR.setPhaseField(p,k,t.value)===false)return;
     if(k==="s"||k==="e"){var d=g.querySelector('[data-k="s"]'),e2=g.querySelector('[data-k="e"]');d.value=PR.iso(p.s);e2.value=PR.iso(p.e)}}
   PR.derive(P);PR.changed("Edit "+m.name,{soft:true});
   var h=$("#panel .ph h2");if(h)h.textContent=m.name;
@@ -124,7 +124,7 @@ PR.phasesDialog=function(){
 
 /* ---------- settings ---------- */
 PR.settingsDialog=function(){
-  var S=PR.db.settings,fields=S.fields.map(function(f){return {id:f.id,name:f.name,type:f.type,options:(f.options||[]).join(", ")}}),stages=S.stages.map(function(s){return {name:s.name,fill:s.fill,text:s.text}});
+  var S=PR.db.settings,fields=S.fields.map(function(f){return {id:f.id,name:f.name,type:f.type,options:(f.options||[]).join(", ")}}),stages=S.stages.map(function(s){return {name:s.name,fill:s.fill,text:s.text,orig:s.name}}),snap=JSON.stringify(S),applied=false;
   function draw(m){var h='<div class="fgrid">'+inp("What do you call one line of the plan?","itemLabel",S.itemLabel,{ph:"Machine, Line, Work package"})+inp("Currency","currency",S.currency)+
     sel("Look","style",/servier/i.test(S.style)?"Servier":"Classic",[["Classic","Classic (neutral, MS Project style)"],["Servier","Servier brand"]])+inp("Autosave every (seconds)","autosaveSec",S.autosaveSec,{type:"number"})+'</div>'+
     '<h3>Teams (one per line)</h3><textarea data-k="teams" rows="4">'+esc(S.teams.join("\n"))+'</textarea><h3>Companies and contractors (one per line)</h3><textarea data-k="companies" rows="3">'+esc(S.companies.join("\n"))+'</textarea>'+
@@ -135,10 +135,10 @@ PR.settingsDialog=function(){
     S.teams=g("teams").value.split("\n").map(function(x){return x.trim()}).filter(Boolean);S.companies=g("companies").value.split("\n").map(function(x){return x.trim()}).filter(Boolean)}
   function readTables(m){$$("tr[data-s]",m.body).forEach(function(tr){var s=stages[+tr.dataset.s];s.name=$('[data-k="sname"]',tr).value.trim()||s.name;s.fill=$('[data-k="sfill"]',tr).value.slice(1).toUpperCase();s.text=$('[data-k="stext"]',tr).value.slice(1).toUpperCase()});
     $$("tr[data-f]",m.body).forEach(function(tr){var f=fields[+tr.dataset.f];f.name=$('[data-k="fname"]',tr).value.trim();f.type=$('[data-k="ftype"]',tr).value;f.options=$('[data-k="fopts"]',tr).value})}
-  var md=PR.modal({title:"Settings",wide:true,noFocus:true,body:"",buttons:[{label:"Cancel"},{label:"Apply",kind:"pri",onClick:function(m){read(m);readTables(m);
+  var md=PR.modal({title:"Settings",wide:true,noFocus:true,body:"",onClose:function(){if(!applied){var o=JSON.parse(snap);Object.keys(o).forEach(function(k){S[k]=o[k]})}},buttons:[{label:"Cancel"},{label:"Apply",kind:"pri",onClick:function(m){read(m);readTables(m);
     if(!stages.length){PR.toast("Keep at least one stage.","err");return false}
-    var rename={};S.stages.forEach(function(o,i){if(stages[i]&&stages[i].name!==o.name)rename[o.name]=stages[i].name});
-    S.stages=stages;PR.db.projects.forEach(function(P){P.phases.forEach(function(p){if(rename[p.stage])p.stage=rename[p.stage]})});
+    var rename={},alive={},fb=(stages.filter(function(x){return x.name==='Other'})[0]||stages[0]).name;stages.forEach(function(x){if(x.orig){rename[x.orig]=x.name;alive[x.orig]=1}});S.stages.forEach(function(o){if(!alive[o.name])rename[o.name]=fb});
+    applied=true;S.stages=stages.map(function(x){return {name:x.name,fill:x.fill,text:x.text}});PR.db.projects.forEach(function(P){P.phases.forEach(function(p){if(rename[p.stage])p.stage=rename[p.stage]})});
     var keep={};fields=fields.filter(function(f){return f.name});fields.forEach(function(f){keep[f.id]=1});
     PR.db.projects.forEach(function(P){P.items.forEach(function(it){Object.keys(it.cf).forEach(function(k){if(!keep[k])delete it.cf[k]})})});
     S.fields=fields.map(function(f){return {id:f.id,name:f.name,type:f.type,options:String(f.options).split(",").map(function(x){return x.trim()}).filter(Boolean)}});

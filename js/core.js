@@ -16,7 +16,7 @@ PR.fmt=function(n){if(!num(n))return "";var x=dt(n);return x.getUTCDate()+" "+MO
 PR.fmtY=function(n){if(!num(n))return "";return PR.fmt(n)+" "+dt(n).getUTCFullYear()};
 PR.fmtP=function(n){if(!num(n))return "";var x=dt(n);return DOW[x.getUTCDay()]+" "+("0"+x.getUTCDate()).slice(-2)+"/"+("0"+(x.getUTCMonth()+1)).slice(-2)+"/"+String(x.getUTCFullYear()).slice(2)};
 PR.iso=function(n){return num(n)?dt(n).toISOString().slice(0,10):""};
-PR.fromIso=function(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||"");if(!m)return null;var t=Date.UTC(+m[1],+m[2]-1,+m[3]);return Math.round(t/864e5)};
+PR.fromIso=function(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||"");if(!m)return null;if(+m[1]<1990||+m[1]>2100)return null;var t=Date.UTC(+m[1],+m[2]-1,+m[3]),d=new Date(t);if(d.getUTCMonth()!==+m[2]-1)return null;return Math.round(t/864e5)};
 PR.dayOf=function(y,mo,d){return Math.round(Date.UTC(y,mo,d)/864e5)};
 PR.refreshToday=function(){var N=new Date();PR._today=Math.round(Date.UTC(N.getFullYear(),N.getMonth(),N.getDate())/864e5)};
 PR.refreshToday();
@@ -46,7 +46,7 @@ PR.LIB=[
  {name:"URS",short:"URS",stage:"Procurement",def:1},
  {name:"Vendor selection",short:"Vendor",stage:"Procurement",def:1},
  {name:"Purchase order",short:"PO",stage:"Procurement",def:1},
- {name:"Design review (DQ)",short:"DQ",stage:"Procurement",def:1},
+ {name:"Design qualification (DQ)",short:"DQ",stage:"Procurement",def:1},
  {name:"Manufacturing at vendor",short:"Mfg",stage:"Procurement",def:1},
  {name:"FAT",short:"FAT",stage:"Procurement",def:1},
  {name:"Shipping and customs",short:"Ship",stage:"Procurement",def:1},
@@ -76,6 +76,8 @@ PR.newAction=function(item){return {id:PR.uid(),item:item||"",text:"",owner:"",d
 /* keep every item's phase array the same length as the project's phase list */
 PR.fixShape=function(db){
   var S=db.settings;S.stages=S.stages&&S.stages.length?S.stages:PR.defaultSettings().stages;
+  var hex=/^[0-9A-Fa-f]{6}$/;S.stages.forEach(function(g){g.name=String(g.name||"Other");if(!hex.test(g.fill))g.fill="A5A5A5";if(!hex.test(g.text))g.text="FFFFFF";g.fill=g.fill.toUpperCase();g.text=g.text.toUpperCase()});
+  S.currency=String(S.currency==null?"":S.currency).replace(/[<>&"'`]/g,"");S.itemLabel=String(S.itemLabel||"Machine");
   db.projects.forEach(function(P){P.phases=P.phases||[];P.items=P.items||[];P.actions=P.actions||[];
     P.items.forEach(function(it){it.ph=it.ph||[];while(it.ph.length<P.phases.length)it.ph.push(PR.blankPh());it.ph.length=P.phases.length;it.cf=it.cf||{};
       it.ph.forEach(function(p){p.teams=p.teams||[]})})});
@@ -109,14 +111,14 @@ PR.derive=function(P){
     m.area=(m.loc||"").split("/")[0].trim()||"Unassigned"});
   return P};
 /* a phase is late when marked Delayed, or when its end date passed and it is not Done / N/A */
-PR.isLate=function(p){var s=(p.status||"").toLowerCase();if(s==="delayed")return true;if(s==="done"||s==="n/a")return false;return num(p.e)&&p.e<TODAY&&(s==="in progress"||s==="on hold")};
+PR.isLate=function(p){var s=(p.status||"").toLowerCase();if(s==="delayed")return true;if(s==="done"||s==="n/a")return false;if(num(p.e)&&p.e<TODAY)return true;return s==="not started"&&num(p.s)&&p.s<TODAY};
 PR.phStat=function(p){var s=(p.status||"").toLowerCase();
   if(s==="n/a")return "na";if(s==="delayed")return "dl";if(s==="done")return "dn";if(s==="on hold")return "oh";if(PR.isLate(p))return "dl";if(s==="in progress")return "ip";
-  if(!num(p.s)||!num(p.e))return "";if(p.e<TODAY)return "dn";if(TODAY>=p.s)return "ip";return "p"};
+  if(!num(p.s)||!num(p.e))return "";if(TODAY>=p.s)return "ip";return "p"};
 /* percent: typed value wins; Done = 100; otherwise share of planned time that has passed (est:true) */
 PR.pctOf=function(p){var s=(p.status||"").toLowerCase();if(s==="n/a")return null;if(s==="done")return {v:100,est:false};
   if(num(p.pct))return {v:Math.max(0,Math.min(100,Math.round(p.pct))),est:false};
-  if(!num(p.s)||!num(p.e))return null;return {v:Math.max(0,Math.min(100,Math.round((TODAY-p.s+1)/(p.e-p.s+1)*100))),est:true}};
+  if(!num(p.s)||!num(p.e))return null;return {v:Math.max(0,Math.min(99,Math.round((TODAY-p.s+1)/(p.e-p.s+1)*100))),est:true}};
 PR.itemPct=function(m,idxs){var tot=0,acc=0;(idxs||m.ph.map(function(p,i){return i})).forEach(function(i){var p=m.ph[i];if(!num(p.s))return;var c=PR.pctOf(p);if(c){var d=p.e-p.s+1;tot+=d;acc+=d*c.v}});return tot?Math.round(acc/tot):null};
 PR.kpi=function(P){var ms=P.items,bud=0,spent=0,stopNow=0,longest=0,next=null,del=0;
   ms.forEach(function(m){if(num(m.budget))bud+=m.budget;if(num(m.spent))spent+=m.spent;if(m.stopNow)stopNow++;if(m.stop&&m.stop.w>longest)longest=m.stop.w;

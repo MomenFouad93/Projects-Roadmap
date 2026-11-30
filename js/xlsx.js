@@ -111,7 +111,7 @@ X.write=function(db){
     mrow.push({f:w===0?'TEXT('+c+'6,"mmm yy")':'IF(MONTH('+c+'6)<>MONTH('+pc+'6),TEXT('+c+'6,"mmm yy"),"")',v:(w===0||PR.dt(wd).getUTCMonth()!==PR.dt(wd-7).getUTCMonth())?PR.MON[PR.dt(wd).getUTCMonth()]+" "+String(PR.dt(wd).getUTCFullYear()).slice(2):"",s:S.mon});
     hrow.push(w===0?{v:serial(w0),s:S.wk}:{f:pc+'6+7',v:serial(wd),s:S.wk})}
   trows[4]=mrow;trows[5]=hrow;
-  var tcols=["A","B","C","D","E","F","O","P"],tcell=function(k,j,v,st){var f='IF(Tasks!$C'+k+'="","",Tasks!'+tcols[j]+k+')';return {f:f,v:v==null||v===""?"":v,s:st}};
+  var tcols=["A","B","C","D","E","F","O","P"],tcell=function(k,j,v,st){var f='IF(Tasks!$C'+k+'="","",IF(Tasks!'+tcols[j]+k+'="","",Tasks!'+tcols[j]+k+'))';return {f:f,v:v==null||v===""?"":v,s:st}};
   for(var n=0;n<nRows;n++){var t=tl[n],k=n+2,row=[];
     row.push(tcell(k,0,t&&t.p,S.tgrid),tcell(k,1,t&&t.m,S.tgrid),tcell(k,2,t&&t.ph,S.tgrid));
     var sd=t&&num(t.s)?serial(t.s):"",ed=t&&num(t.e)?serial(t.e):"";
@@ -205,7 +205,7 @@ function fromMaster(sh){
   table(sh.items).recs.forEach(function(r){var pn=str(r.get("project")),nm=str(r.get("item"));if(!pn||!nm)return;var p=proj(pn),m=item(p,nm),w=pn+", "+nm;
     m.loc=str(r.get("area / line"));m.vendor=str(r.get("vendor"));var b=r.get("budget"),s=r.get("spent");m.budget=num(b)?b:str(b);m.spent=num(s)?s:str(s);m.lead=str(r.get("lead"));m.out=str(r.get("replaces / comes out"));
     m.stopFrom=PR.parseDate(r.get("stop from"),warn,w+", stop from");m.stopTo=PR.parseDate(r.get("stop to"),warn,w+", stop to");m.notes=str(r.get("notes"));
-    S0.fields.forEach(function(f){var v=r.get(f.name.toLowerCase());if(v===""||v==null)v=r.get(f.name.toLowerCase()+" (custom)");if(v===""||v==null)return;m.cf[f.id]=f.type==="date"?PR.parseDate(v,warn,w+", "+f.name):f.type==="number"?(num(v)?v:+v||null):str(v)})});
+    S0.fields.forEach(function(f){var nl=f.name.toLowerCase(),clash=["project","item","area / line","vendor","budget","spent","lead","replaces / comes out","stop from","stop to","notes"].indexOf(nl)>=0,v=clash?r.get(nl+" (custom)"):r.get(nl);if(!clash&&(v===""||v==null))v=r.get(nl+" (custom)");if(v===""||v==null)return;m.cf[f.id]=f.type==="date"?PR.parseDate(v,warn,w+", "+f.name):f.type==="number"?(num(v)?v:+v||null):str(v)})});
   table(sh.tasks).recs.forEach(function(r){var pn=str(r.get("project")),nm=str(r.get("item")),pnm=str(r.get("phase"));if(!pn||!nm||!pnm)return;
     var p=proj(pn),m=item(p,nm),w=pn+", "+nm+", "+pnm,k=p.phases.map(function(x){return x.name.toLowerCase()}).indexOf(pnm.toLowerCase());
     if(k<0){p.phases.push({name:pnm,short:pnm,stage:str(r.get("stage (auto)"))||"Other",crit:yes(r.get("critical (auto)"))});k=p.phases.length-1}
@@ -219,7 +219,6 @@ function fromMaster(sh){
   var ac=table(sh.actions).recs;ac.forEach(function(r){var pn=str(r.get("project")),tx=str(r.get("action"));if(!pn||!tx)return;var p=proj(pn),inm=str(r.get("item")),it=inm?item(p,inm):null;
     p.actions.push({id:PR.uid(),item:it?it.id:"",text:tx,owner:str(r.get("owner")),due:PR.parseDate(r.get("due"),warn,pn+", action due"),status:/^(in progress|done)$/i.test(str(r.get("status")))?str(r.get("status")).replace(/^./,function(c){return c.toUpperCase()}).replace(/^In progress$/i,"In progress"):"Open"})});
   db.projects.forEach(function(p){if(!p.phases.length)p.phases=PR.newProject("x").phases;if(!p.updated)p.updated=TODAY});
-  if(!db.projects.length)throw new Error("The Projects sheet has no projects.");
   PR.fixShape(db);return {db:db,warnings:warn,format:"master"}}
 
 /* the older one-sheet template: a Plan tab with a Phase list and one block per machine */
