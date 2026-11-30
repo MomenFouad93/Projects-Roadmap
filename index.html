@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Project Roadmap</title>
+<meta name="description" content="Plan equipment and facility projects from URS to release. Saves to one master Excel file on your own device.">
+<meta name="theme-color" content="#2F5597">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Roadmap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-style="classic">
+<header class="top">
+  <button class="tb menu" id="menuBtn" aria-label="Projects menu">&#9776;</button>
+  <div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="11" height="4" rx="1" fill="#fff"/><rect x="7" y="10" width="13" height="4" rx="1" fill="#fff"/><rect x="4" y="16" width="9" height="4" rx="1" fill="#fff"/><rect x="16" y="2" width="2" height="20" fill="#FF8A80"/></svg><b>Project Roadmap</b></div>
+  <div class="grow"></div>
+  <span id="saveState" class="pill nofile" role="status" aria-live="polite">No master Excel file yet</span>
+  <button class="tb" id="undoBtn" title="Undo (Ctrl+Z)">Undo</button><button class="tb" id="redoBtn" title="Redo (Ctrl+Y)">Redo</button>
+  <button class="tb" id="openBtn" title="Open the master Excel file">Open Excel</button>
+  <button class="tb pri" id="saveBtn" title="Save to the master Excel file (Ctrl+S)">Save</button>
+  <button class="tb" id="saveAsBtn" title="Save to a different Excel file" hidden>Save as</button>
+  <button class="tb" id="exportBtn">Export</button>
+  <button class="tb" id="setBtn">Settings</button>
+  <button class="tb" id="helpBtn" aria-label="Help">?</button>
+  <button class="tb" id="installBtn" hidden>Install app</button>
+  <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
+</header>
+<div id="banner" class="banner" hidden></div>
+<div class="shell">
+  <aside id="side" aria-label="Projects"></aside>
+  <section id="work">
+    <header class="hdr" id="projHead">
+      <div><div class="brand" id="brand"></div><h1 id="pTitle">Project Roadmap</h1><p class="meta" id="pSub"></p></div>
+      <div class="status" id="kpis"></div>
+    </header>
+    <nav class="ribbon" id="ribbon" aria-label="Toolbar" hidden></nav>
+    <main class="page">
+      <p class="note" id="note" hidden></p>
+      <div id="warn"></div>
+      <div class="nn" id="nn"></div>
+      <div id="main"></div>
+      <div class="legend" id="legend"></div>
+    </main>
+  </section>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" aria-hidden="true"></aside>
+<div class="tip" id="tip" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="present" id="presentBox" aria-hidden="true"><div class="stage" id="stage"></div>
+  <div class="ctl"><button id="pPrev">&#8592;</button><span id="pNum">1 / 1</span><button id="pNext">&#8594;</button><button id="pClose">Close (Esc)</button></div></div>
+<div id="printRoot"></div>
+<script src="js/lib/pptxgen.bundle.js"></script>
+<script src="js/core.js"></script>
+<script src="js/xlsx.js"></script>
+<script src="js/store.js"></script>
+<script src="js/views.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/export.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
