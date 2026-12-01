@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 var PR=window.PR,$=PR.$,$$=PR.$$,esc=PR.esc,num=PR.num,st=PR.st,ST=PR.store;
-var KIND={actions:"Action",docs:"Document",risks:"Risk review",changes:"Change control",phase:"Phase",gate:"Warning"};
+var KIND={actions:"Action",docs:"Document",risks:"Risk review",changes:"Change control",punch:"Punch item",log:"Follow-up",phase:"Phase",gate:"Warning"};
 
 /* ---------- what is due ---------- */
 PR.dueItems=function(o){o=o||{};var db=PR.db,days=o.days!=null?o.days:(db.settings.remindDays||0),lim=TODAY+days,out=[];if(!db)return out;

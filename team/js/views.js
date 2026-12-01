@@ -43,7 +43,7 @@ function gates(P){
 PR.renderHead=function(){
   var P=PR.P(),sty=PR.STY();document.body.dataset.style=sty;
   var brand=$("#brand"),bd=$("#pBadge"),gt=$("#gates"),cr=$("#crumb");
-  var viewName={gantt:"Gantt",matrix:"Phase matrix",stops:"Line stops",table:"Plan table",actions:"Actions",docs:"Documents",risks:"Risks and issues",changes:"Change control"};var rn=$("#ragNote");rn.hidden=true;
+  var viewName={gantt:"Gantt",matrix:"Phase matrix",stops:"Line stops",table:"Plan table",actions:"Actions",docs:"Documents",risks:"Risks and issues",changes:"Change control",punch:"Punch list",log:"Follow-up log"};var rn=$("#ragNote");rn.hidden=true;
   if(!P||st.view==="portfolio"){var n=PR.db.projects.length;
     brand.innerHTML=sty==="servier"?STAR+"<b>SERVIER</b><i>moved by you</i>":"Portfolio";$("#pTitle").textContent="All projects";document.title="Project Roadmap";
     bd.hidden=true;gt.hidden=true;gt.innerHTML="";cr.innerHTML="<b>Portfolio</b>";
@@ -58,6 +58,8 @@ PR.renderHead=function(){
   if(P.ragNote){rn.hidden=false;rn.innerHTML='<b>Status note'+(num(P.ragAt)?" ("+fmt(P.ragAt)+")":"")+':</b> '+esc(P.ragNote)}
   cr.innerHTML='Portfolio<span>/</span>'+esc(P.name)+'<span>/</span><b>'+(viewName[st.view]||"")+'</b>';
   $("#pSub").textContent=[sty==="servier"?P.company:"",P.site,P.owner,P.updated!=null?"Updated "+fmtY(P.updated):""].filter(Boolean).join("  |  ");
+  if(P.kind==="small"){var k0=PR.kpi(P),ol=P.log.filter(function(x){return !PR.isClosed("log",x)}).length,oa=P.actions.filter(function(x){return x.status!=="Done"}).length,pr=P.log.filter(function(x){return x.kind==="Problem"&&!PR.isClosed("log",x)}).length;
+    $("#kpis").innerHTML=[["Topics",k0.n],["Open log items",ol],["Open problems",pr,pr?"red":""],["Open actions",oa]].concat(k0.bud?[["Budget",PR.money(k0.bud)]]:[]).concat(k0.spent?[["Spent",PR.money(k0.spent)]]:[]).map(kp).join("");var g0=P.items.length?gates(P):"";gt.innerHTML=g0;gt.hidden=!g0;return}
   var k=PR.kpi(P),pp=pctProject(P),it=[[esc(PR.db.settings.itemLabel)+"s",k.n],["Budget","EUR"===PR.db.settings.currency?"EUR "+Math.round(k.bud).toLocaleString("en-US"):PR.money(k.bud)]];
   if(k.spent)it.push(["Spent",PR.money(k.spent)]);
   it.push(["Lines stopped now",k.stopNow,k.stopNow?"red":""],["Longest stop",k.longest?k.longest+" wks":"-"],["Next ready",k.next?fmt(k.next.ready):"-"]);
@@ -69,15 +71,15 @@ function seg(id,arr,cur,attr){return '<div class="rg"><div class="row1" id="'+id
 PR.renderRibbon=function(){
   var P=PR.P(),r=$("#ribbon");if(!P||st.view==="portfolio"){r.innerHTML="";r.hidden=true;return}
   r.hidden=false;var L=PR.db.settings.itemLabel,h="";
-  h+=seg("viewCtl",[["gantt","Gantt"],["matrix","Phase matrix"],["stops","Line stops"],["table","Plan table"]],st.view,"v","View");
-  h+='<div class="rg"><div class="row1" id="regCtl">'+PR.REGS.map(function(g){var open=PR.list(P,g).filter(function(r){return !PR.isClosed(g,r)}).length,od=PR.list(P,g).filter(function(r){return PR.overdue(P,g,r)}).length;
-    return '<button class="tb" data-v="'+g+'" aria-pressed="'+(st.view===g)+'">'+{actions:"Actions",docs:"Documents",risks:"Risks",changes:"Change control"}[g]+(open?'<i class="cnt'+(od?" od":"")+'" title="'+open+' open'+(od?", "+od+" overdue":"")+'">'+open+'</i>':"")+'</button>'}).join("")+'</div><div class="lbl">Registers</div></div>';
+  var small=P.kind==="small";h+=seg("viewCtl",small?[["gantt","Gantt"],["table","Plan table"]]:[["gantt","Gantt"],["matrix","Phase matrix"],["stops","Line stops"],["table","Plan table"]],st.view,"v","View");
+  h+='<div class="rg"><div class="row1" id="regCtl">'+(small?["log","actions","risks"].concat(["docs","changes","punch"].filter(function(g){return PR.list(P,g).length||st.view===g})):PR.REGS).map(function(g){var open=PR.list(P,g).filter(function(r){return !PR.isClosed(g,r)}).length,od=PR.list(P,g).filter(function(r){return PR.overdue(P,g,r)}).length;
+    return '<button class="tb" data-v="'+g+'" aria-pressed="'+(st.view===g)+'">'+{actions:"Actions",docs:"Documents",risks:"Risks",changes:"Change control",punch:"Punch list",log:"Log"}[g]+(open?'<i class="cnt'+(od?" od":"")+'" title="'+open+' open'+(od?", "+od+" overdue":"")+'">'+open+'</i>':"")+'</button>'}).join("")+'</div><div class="lbl">Registers</div></div>';
   var stages={};P.phases.forEach(function(p){stages[(p.stage||"Other")]=1});var sk=Object.keys(stages);
   if(sk.length>1&&st.view!=="stops"&&!PR.isReg(st.view))h+='<div class="rg"><div class="row1" id="stageCtl">'+sk.map(function(s){return '<button class="tb" data-s="'+esc(s.toLowerCase())+'" aria-pressed="'+!st.hide[s.toLowerCase()]+'" title="Show or hide this stage">'+esc(s)+'</button>'}).join("")+'</div><div class="lbl">Stages shown</div></div>';
   if(st.view==="gantt")h+=seg("zoomCtl",[[2.2,"Quarters"],[5,"Weeks"],[11,"Days"]],st.ppd,"z","Timescale")+'<div class="rg"><div class="row1"><button class="tb" id="expAll">Expand all</button><button class="tb" id="colAll">Collapse all</button><button class="tb" id="emptyBtn" aria-pressed="'+st.empty+'" title="Show phases that have no dates yet">Unplanned</button>'+(PR.links.count(P)?'<button class="tb" id="linksBtn" aria-pressed="'+st.links+'" title="Show the arrows between linked phases">Links</button>':"")+'</div><div class="lbl">Outline</div></div>';
   var areas={};P.items.forEach(function(m){areas[m.area]=1});var ak=["All"].concat(Object.keys(areas).sort());if(ak.indexOf(st.area)<0)st.area="All";
   if(ak.length>2&&!PR.isReg(st.view))h+='<div class="rg"><div class="row1"><select id="areaSel" aria-label="Area filter">'+ak.map(function(a){return '<option value="'+esc(a)+'"'+(a===st.area?" selected":"")+'>'+(a==="All"?"All areas":esc(a))+'</option>'}).join("")+'</select></div><div class="lbl">Filter</div></div>';
-  h+='<div class="rg act push"><div class="row1"><button class="tb pri" id="addItem">+ Add '+esc(L.toLowerCase())+'</button><button class="tb" id="editPhases">Phases</button><button class="tb" id="editProj">Project info</button><button class="tb" id="presentBtn">&#9654; Present</button></div><div class="lbl">Edit</div></div>';
+  L=PR.L(P);h+='<div class="rg act push"><div class="row1"><button class="tb pri" id="addItem">+ Add '+esc(L.toLowerCase())+'</button><button class="tb" id="editPhases">Phases</button><button class="tb" id="editProj">Project info</button><button class="tb" id="presentBtn">&#9654; Present</button></div><div class="lbl">Edit</div></div>';
   r.innerHTML=h};
 
 /* ---------- now / next ---------- */
@@ -114,8 +116,8 @@ function renderPortfolio(){
   db.projects.forEach(function(P){var k=PR.kpi(P),pp=pctProject(P),hl=PR.health(P),ss=[],ee=[];P.items.forEach(function(m){if(m.first!=null){ss.push(m.first);ee.push(m.last)}});
     var a=ss.length?Math.min.apply(null,ss):null,b=ee.length?Math.max.apply(null,ee):null,span=a!=null?Math.max(b,TODAY)-Math.min(a,TODAY)+1:1,lo=a!=null?Math.min(a,TODAY):0;
     var late=0,open=0;P.actions.forEach(function(x){if(x.status!=="Done"){open++;if(num(x.due)&&x.due<TODAY)late++}});
-    h+='<article class="card" data-proj="'+P.id+'" tabindex="0"><div class="ch"><div class="ring" style="--p:'+(pp||0)+'"><b>'+(pp==null?"-":pp+"%")+'</b></div><div style="min-width:0"><h3>'+esc(P.name)+'</h3><span class="badge '+hl.k+'" title="'+esc(hl.tip)+'">'+esc(hl.t)+'</span></div></div>'+
-      '<div class="kv"><div><b>'+k.n+'</b><span>'+esc(db.settings.itemLabel)+'s</span></div><div class="'+(k.del?"red":"")+'"><b>'+k.del+'</b><span>Late phases</span></div><div class="'+(late?"red":"")+'"><b>'+open+'</b><span>Open actions'+(late?" ("+late+" overdue)":"")+'</span></div></div>'+
+    h+='<article class="card" data-proj="'+P.id+'" tabindex="0"><div class="ch"><div class="ring" style="--p:'+(pp||0)+'"><b>'+(pp==null?"-":pp+"%")+'</b></div><div style="min-width:0"><h3>'+esc(P.name)+'</h3><span class="badge '+hl.k+'" title="'+esc(hl.tip)+'">'+esc(hl.t)+'</span>'+(P.kind==="small"?' <span class="kindb">Small project</span>':"")+'</div></div>'+
+      '<div class="kv"><div><b>'+k.n+'</b><span>'+esc(PR.L(P))+'s</span></div><div class="'+(k.del?"red":"")+'"><b>'+k.del+'</b><span>Late phases</span></div><div class="'+(late?"red":"")+'"><b>'+open+'</b><span>Open actions'+(late?" ("+late+" overdue)":"")+'</span></div></div>'+
       '<div class="mini">'+(a!=null?'<i style="left:'+((a-lo)/span*100)+'%;width:'+Math.max(1.5,(b-a+1)/span*100)+'%"></i><u style="left:'+((TODAY-lo)/span*100)+'%"></u>':'')+'</div>'+
       (P.ragNote?'<p class="rn">'+esc(P.ragNote)+'</p>':"")+'<p class="sub">'+esc([a!=null?fmtY(a)+" to "+fmtY(b):"Not scheduled yet",P.site,P.owner].filter(Boolean).join("  |  "))+(k.bud?'<br>Budget '+esc(PR.money(k.bud))+(k.spent?", spent "+esc(PR.money(k.spent)):""):"")+'</p></article>'});
   h+='<button class="card newc" id="newProj3"><b>+</b><span>New project</span></button></div>';

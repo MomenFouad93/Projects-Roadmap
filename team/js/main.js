@@ -84,7 +84,7 @@ async function doSave(pick){
 PR.doSave=doSave;
 
 /* ---------- clicks ---------- */
-function selectProject(id){window.scrollTo(0,0);st.projId=id;if(st.view==="portfolio")st.view="gantt";st.area="All";st.hide={};st.collapsed={};PR.closePanel();PR.renderAll();document.body.classList.remove("sbopen")}
+function selectProject(id){window.scrollTo(0,0);st.projId=id;var sp=PR.findProject(id);if(st.view==="portfolio")st.view=sp&&sp.kind==="small"?"log":"gantt";st.area="All";st.hide={};st.collapsed={};PR.closePanel();PR.renderAll();document.body.classList.remove("sbopen")}
 function setTop(){var h=$(".top").offsetHeight;document.documentElement.style.setProperty("--toph",h+"px")}window.addEventListener("resize",setTop);setTop();
 document.addEventListener("click",function(ev){
   var t=ev.target;PR.hideTip();if(document.body.classList.contains("sbopen")&&!t.closest("#rail")&&!t.closest("#menuBtn"))document.body.classList.remove("sbopen");if(PR.presenting())return;

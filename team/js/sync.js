@@ -5,7 +5,7 @@
 "use strict";
 var PR=window.PR,num=PR.num,Y=PR.sync={};
 var SET=["itemLabel","currency","style","autosaveSec","teams","companies","stages","fields","weekend","holidays","durUnit","autoLink","remindDays","siteWarn","siteViews"];
-var PF=["name","company","site","owner","notes","updated","rag","ragNote","ragAt"],PHF=["name","short","stage","crit","after","lag"];
+var PF=["name","company","site","owner","notes","updated","rag","ragNote","ragAt","kind"],PHF=["name","short","stage","crit","after","lag"];
 var IF=["name","loc","vendor","budget","spent","lead","out","stopFrom","stopTo","notes","cf","stops"],TF=["s","e","status","pct","exec","co","teams","ref","notes","bs","be","link"];
 function n(v){if(v==null)return null;if(typeof v==="string"){v=v.trim();return v===""?null:v}if(typeof v==="number")return isNaN(v)?null:v;if(typeof v==="boolean")return v;if(Array.isArray(v))return v.length?v.map(n):null;
   var o={},k=Object.keys(v).sort(),any=false;k.forEach(function(x){var y=n(v[x]);if(y!=null){o[x]=y;any=true}});return any?o:null}
@@ -19,7 +19,7 @@ Y.flat=function(db){var o={},J=JSON.stringify;
     P.phases.forEach(function(ph){o["F:"+P.id+":"+ph.id]=J(phx(ph))});
     P.items.forEach(function(m){var r=pick(m,IF);r.proj=P.id;o["I:"+m.id]=J(r);m.ph.forEach(function(q,k){var ph=P.phases[k];if(!ph)return;var t=pick(q,TF);if(Object.keys(t).some(function(x){return t[x]!=null}))o["T:"+m.id+":"+ph.id]=J(t)})});
     PR.REGS.forEach(function(g){PR.list(P,g).forEach(function(r){var x=pick(r,recF(g));x.proj=P.id;o["R:"+g+":"+r.id]=J(x)})})});
-  (db.assets||[]).forEach(function(a){o["A:"+a.id]=J(pick(a,["name","bld","line","code","notes"]))});o.AO=J((db.assets||[]).map(function(a){return a.id}));
+  (db.assets||[]).forEach(function(a){o["A:"+a.id]=J(pick(a,["name","bld","line","code","notes","retire"]))});o.AO=J((db.assets||[]).map(function(a){return a.id}));
   (db.astops||[]).forEach(function(x){o["AS:"+x.id]=J(pick(x,["a","s","e","why"]))});
   (db.log||[]).forEach(function(e){o["L:"+e.id]=J({at:Math.floor(e.at/60000)*60000,by:n(e.by),proj:n(e.proj),what:n(e.what)})});
   return o};
@@ -38,7 +38,7 @@ Y.merge=function(B,M,T){var out={},clash=[],keys={};[B,M,T].forEach(function(x){
 Y.unflat=function(o,like){var db={settings:Object.assign(PR.defaultSettings(),JSON.parse(o.set||"{}")),projects:[],log:[],assets:[],astops:[]},J=function(k){return o[k]?JSON.parse(o[k]):null};
   ["teams","companies","fields","weekend","holidays"].forEach(function(k){if(db.settings[k]==null)db.settings[k]=[]});
   var pids=J("PO")||[];Object.keys(o).forEach(function(k){if(k.indexOf("P:")===0&&pids.indexOf(k.slice(2))<0)pids.push(k.slice(2))});
-  pids.forEach(function(pid){var pr=J("P:"+pid);if(!pr)return;var P={id:pid,phases:[],items:[],actions:[],docs:[],risks:[],changes:[]};PF.forEach(function(f){P[f]=pr[f]==null?(f==="rag"||f==="ragNote"?"":["updated","ragAt"].indexOf(f)>=0?null:""):pr[f]});
+  pids.forEach(function(pid){var pr=J("P:"+pid);if(!pr)return;var P={id:pid,phases:[],items:[],actions:[],docs:[],risks:[],changes:[],punch:[],log:[]};PF.forEach(function(f){P[f]=pr[f]==null?(f==="rag"||f==="ragNote"?"":["updated","ragAt"].indexOf(f)>=0?null:""):pr[f]});
     var phs=J("PH:"+pid)||[];Object.keys(o).forEach(function(k){if(k.indexOf("F:"+pid+":")===0){var id=k.slice(pid.length+3);if(phs.indexOf(id)<0)phs.push(id)}});
     phs.forEach(function(id){var f=J("F:"+pid+":"+id);if(!f)return;P.phases.push({id:id,name:f.name||"Phase",short:f.short||f.name||"",stage:f.stage||"Other",crit:!!f.crit,after:f.after||"",lag:f.lag||0})});
     var ids=J("IO:"+pid)||[];Object.keys(o).forEach(function(k){if(k.indexOf("I:")===0){var x=JSON.parse(o[k]);if(x.proj===pid&&ids.indexOf(k.slice(2))<0)ids.push(k.slice(2))}});
@@ -53,7 +53,7 @@ Y.unflat=function(o,like){var db={settings:Object.assign(PR.defaultSettings(),JS
   Object.keys(o).filter(function(k){return k.indexOf("L:")===0}).forEach(function(k){var e=JSON.parse(o[k]);db.log.push({id:k.slice(2),at:e.at,by:e.by||"",proj:e.proj||"",what:e.what||""})});
   db.log.sort(function(a,b){return a.at-b.at});
   var ao=J("AO")||[];Object.keys(o).forEach(function(k){if(k.indexOf("A:")===0&&ao.indexOf(k.slice(2))<0)ao.push(k.slice(2))});
-  ao.forEach(function(id){var x=J("A:"+id);if(!x)return;db.assets.push({id:id,name:x.name||"",bld:x.bld||"",line:x.line||"",code:x.code||"",notes:x.notes||""})});
+  ao.forEach(function(id){var x=J("A:"+id);if(!x)return;db.assets.push({id:id,name:x.name||"",bld:x.bld||"",line:x.line||"",code:x.code||"",notes:x.notes||"",retire:x.retire==null?null:x.retire})});
   Object.keys(o).forEach(function(k){if(k.indexOf("AS:")===0){var x=JSON.parse(o[k]);db.astops.push({id:k.slice(3),a:x.a,s:x.s,e:x.e,why:x.why||""})}});db.astops.sort(function(a,b){return a.s-b.s});
   PR.fixShape(db);return db};
 Y.recOrder=function(db){var o={},i=0;db.projects.forEach(function(P){PR.REGS.forEach(function(g){PR.list(P,g).forEach(function(r){o["R:"+g+":"+r.id]=i++})})});return o};

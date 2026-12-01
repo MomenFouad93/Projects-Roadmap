@@ -57,7 +57,7 @@ PR.LIB=[
  {name:"SAT / commissioning",short:"SAT",stage:"Site",def:1},
  {name:"IQ",short:"IQ",stage:"Qualification",def:1},
  {name:"OQ",short:"OQ",stage:"Qualification",def:1},
- {name:"PQ / PPQ",short:"PQ",stage:"Qualification",def:1},
+ {name:"PQ",short:"PQ",stage:"Qualification",def:1},
  {name:"Risk assessment (FMEA)",short:"FMEA",stage:"Procurement"},
  {name:"Change control",short:"CC",stage:"Other"},
  {name:"Budget approval",short:"Budget",stage:"Procurement"},
@@ -67,12 +67,21 @@ PR.LIB=[
  {name:"Process validation batches",short:"PV",stage:"Qualification"},
  {name:"SOPs and operator training",short:"SOP",stage:"Qualification"},
  {name:"Regulatory variation filing",short:"Reg",stage:"Other"},
- {name:"Release for production",short:"Release",stage:"Qualification"}];
+ {name:"QA release for GMP use",short:"Release",stage:"Qualification"}];
+/* standard links: each phase starts after the one it really waits for (site preparation runs alongside manufacturing and shipping) */
+PR.STDLINKS=[["FAT","Mfg"],["Ship","FAT"],["Install","Ship"],["SAT","Install"],["IQ","SAT"],["OQ","IQ"],["PQ","OQ"],["Release","PQ"],["PV","PQ"],["CV","OQ"]];
+PR.stdLinks=function(phases){var ix=function(n){for(var i=0;i<phases.length;i++)if((phases[i].short||"").toLowerCase()===n.toLowerCase())return i;return -1},n=0;
+  PR.STDLINKS.forEach(function(x){var a=ix(x[0]),b=ix(x[1]);if(a>=0&&b>=0&&!phases[a].after){phases[a].after=phases[b].id;n++}});return n};
 PR.blankPh=function(){return {s:null,e:null,status:"",pct:null,exec:"",co:"",teams:[],ref:"",notes:"",bs:null,be:null}};
-PR.newProject=function(name,libNames){
+/* small internal projects (a spare part made locally, a system to follow up): a few plain steps, topics instead of machines, and a follow-up log */
+PR.SMALL=[{name:"Define the need",short:"Define",stage:"Other"},{name:"Get parts / order",short:"Order",stage:"Other"},{name:"Make / do the work",short:"Work",stage:"Other"},{name:"Test and hand over",short:"Test",stage:"Other"},{name:"Close out",short:"Close",stage:"Other"}];
+PR.L=function(P){return P&&P.kind==="small"?"Topic":PR.db.settings.itemLabel};
+PR.newProject=function(name,libNames,kind){
+  if(kind==="small"){var sp=PR.newProject(name,[]);sp.kind="small";sp.phases=PR.SMALL.map(function(l){return {id:PR.uid(),name:l.name,short:l.short,stage:l.stage,crit:false,after:"",lag:0}});return sp}
   var src=libNames?libNames.map(function(n){return PR.LIB.filter(function(l){return l.name===n})[0]}).filter(Boolean):PR.LIB.filter(function(l){return l.def});
+  var phs=src.map(function(l){return {id:PR.uid(),name:l.name,short:l.short,stage:l.stage,crit:false,after:"",lag:0}});PR.stdLinks(phs);
   return {id:PR.uid(),name:name||"New project",company:"",site:"",owner:"",notes:"",updated:TODAY,
-    phases:src.map(function(l){return {id:PR.uid(),name:l.name,short:l.short,stage:l.stage,crit:false,after:"",lag:0}}),items:[],actions:[],docs:[],risks:[],changes:[],rag:"",ragNote:"",ragAt:null}};
+    phases:phs,items:[],actions:[],docs:[],risks:[],changes:[],punch:[],log:[],kind:"",rag:"",ragNote:"",ragAt:null}};
 PR.newItem=function(P,name){return {id:PR.uid(),name:name||"New "+PR.db.settings.itemLabel.toLowerCase(),loc:"",vendor:"",budget:"",spent:"",lead:"",out:"",stopFrom:null,stopTo:null,notes:"",cf:{},ph:P.phases.map(PR.blankPh)}};
 PR.newAction=function(item,phase){return {id:PR.uid(),item:item||"",phase:phase||"",text:"",owner:"",due:null,status:"Open",notes:""}};
 /* keep every item's phase array the same length as the project's phase list */
@@ -83,8 +92,8 @@ PR.fixShape=function(db){
   var D0=PR.defaultSettings();["weekend","holidays","durUnit","autoLink","remindDays","fields","teams","companies","siteWarn","siteViews"].forEach(function(k){if(S[k]==null)S[k]=D0[k]});
   if(!Array.isArray(S.weekend))S.weekend=D0.weekend;S.holidays=(S.holidays||[]).filter(function(h){return h&&num(h.d)});S.fields.forEach(function(f){if(!f.id)f.id=PR.hid("f|"+f.name)});
   db.log=Array.isArray(db.log)?db.log:[];db.assets=Array.isArray(db.assets)?db.assets:[];db.astops=(Array.isArray(db.astops)?db.astops:[]).filter(function(x){return x&&num(x.s)&&num(x.e)});
-  var aid={};db.assets.forEach(function(a){if(!a.id)a.id=PR.hid("a|"+a.bld+"|"+a.name);aid[a.id]=1;["name","bld","line","code","notes"].forEach(function(k){if(a[k]==null)a[k]=""})});db.astops=db.astops.filter(function(x){return aid[x.a]});
-  db.projects.forEach(function(P){if(!P.id)P.id=PR.hid("p|"+P.name);P.phases=P.phases||[];P.items=P.items||[];P.actions=P.actions||[];P.docs=P.docs||[];P.risks=P.risks||[];P.changes=P.changes||[];
+  var aid={};db.assets.forEach(function(a){if(!a.id)a.id=PR.hid("a|"+a.bld+"|"+a.name);aid[a.id]=1;["name","bld","line","code","notes"].forEach(function(k){if(a[k]==null)a[k]=""});if(!num(a.retire))a.retire=null});db.astops=db.astops.filter(function(x){return aid[x.a]});
+  db.projects.forEach(function(P){if(!P.id)P.id=PR.hid("p|"+P.name);P.phases=P.phases||[];P.items=P.items||[];P.actions=P.actions||[];P.docs=P.docs||[];P.risks=P.risks||[];P.changes=P.changes||[];P.punch=P.punch||[];P.log=P.log||[];if(P.kind!=="small")P.kind="";
     if(P.rag==null)P.rag="";if(P.ragNote==null)P.ragNote="";
     var seen={};P.phases.forEach(function(ph){if(!ph.id||seen[ph.id])ph.id=PR.hid("ph|"+P.name+"|"+ph.name);seen[ph.id]=1;if(ph.after==null)ph.after="";if(!num(ph.lag))ph.lag=0});
     P.phases.forEach(function(ph){if(ph.after&&!seen[ph.after])ph.after=""});
@@ -95,7 +104,7 @@ PR.fixShape=function(db){
   Object.keys(tl).forEach(function(t){if(S.teams.indexOf(t)<0)S.teams.push(t)});Object.keys(co).forEach(function(c){if(S.companies.indexOf(c)<0)S.companies.push(c)});
   return db};
 PR.emptyDb=function(){return {settings:PR.defaultSettings(),projects:[],log:[],assets:[],astops:[]}};
-PR.newAsset=function(name,bld,line){return {id:PR.uid(),name:name||"New machine",bld:bld||"",line:line||"",code:"",notes:""}};
+PR.newAsset=function(name,bld,line){return {id:PR.uid(),name:name||"New machine",bld:bld||"",line:line||"",code:"",notes:"",retire:null}};
 PR.findAsset=function(id){var a=PR.db.assets||[];for(var i=0;i<a.length;i++)if(a[i].id===id)return a[i]};
 
 /* ---------- themes ---------- */
@@ -116,6 +125,10 @@ PR.derive=function(P){
     m.ph.forEach(function(p){if(num(p.s))ss.push(p.s);if(num(p.e))ee.push(p.e)});
     m.first=ss.length?Math.min.apply(null,ss):null;m.last=ee.length?Math.max.apply(null,ee):null;m.ready=m.last;m.planned=m.first!=null;
     m.stop=(num(m.stopFrom)&&num(m.stopTo))?{s:m.stopFrom,e:m.stopTo,w:Math.round((m.stopTo-m.stopFrom+1)/7*10)/10}:null;
+    /* no stop typed, but it replaces or stops a running machine: the line is stopped from the first site phase until the last qualification phase (release) ends */
+    if(!m.stop&&!num(m.stopFrom)&&!num(m.stopTo)&&(m.out||(m.stops&&m.stops.length))){var a0=null,b0=null;m.ph.forEach(function(p,k){var ph=P.phases[k];if(!ph||!num(p.s)||/^n\/a$/i.test(p.status||""))return;
+      if(/^site$/i.test(ph.stage||"")&&(a0==null||p.s<a0))a0=p.s;if(/^(site|qualification)$/i.test(ph.stage||"")&&(b0==null||p.e>b0))b0=p.e});
+      if(a0!=null&&b0!=null)m.stop={s:a0,e:b0,w:Math.round((b0-a0+1)/7*10)/10,auto:true}}
     m.now=-1;m.ph.forEach(function(p,i){if(num(p.s)&&num(p.e)&&TODAY>=p.s&&TODAY<=p.e&&!/^(done|n\/a)$/i.test(p.status||""))m.now=i});
     m.delayed=m.ph.filter(function(p,i){return PR.isLate(p)}).length;
     m.statusText=!m.planned?"Not scheduled":m.now>=0?P.phases[m.now].name:TODAY<m.first?"Not started":TODAY>m.ready?"Ready":"Between phases";
@@ -150,7 +163,7 @@ PR.sample=function(){
     P.phases.forEach(function(ph,i){if(durs[i]==null)return;var p=it.ph[i];p.s=d;p.e=d+durs[i]-1;d+=durs[i];
       p.exec=i<7?"Vendor":i<11?"Contractor":"Validation";p.co=i<7?vendor:i<8?"Civil contractor":i<10?"Installation contractor":"";p.teams=i<7?["Engineering","Production"]:i<10?["Engineering","Maintenance","EHS"]:["Validation","QA","Production"];
       var e=p.e;p.status=e<TODAY?"Done":p.s<=TODAY?"In progress":"Not started"});
-    if(stop){it.stopFrom=base+stop[0];it.stopTo=base+stop[1]}P.items.push(it);return it}
+    P.items.push(it);return it}
   var A=PR.newProject("Packaging line upgrade");A.company="Sample Pharma Co.";A.site="Building A";A.owner="Project lead";A.phases[7].crit=true;
   var d1=[14,21,10,14,70,5,28,21,10,10,10,14,21];
   add(A,"Blister packing machine","Packaging hall / Line 2","Vendor A",380000,152000,"Old blister machine B2",0,d1,[236,262]);
@@ -158,17 +171,12 @@ PR.sample=function(){
   add(A,"Case packer","Packaging hall / Line 4","Vendor C",150000,0,"",60,d1.map(function(x,i){return i===4?42:x}),[300,310]);
   add(A,"Labeling and serialization unit","Packaging hall / Line 4","Vendor D",95000,0,"",0,[10,14,7,null,null,null,null,null,null,null,null,null,null],null);
   A.actions.push({id:PR.uid(),item:"",text:"Confirm utilities shutdown window with Production",owner:"Maintenance",due:TODAY+6,status:"Open"},{id:PR.uid(),item:A.items[0].id,text:"Approve FAT protocol",owner:"Validation",due:TODAY-3,status:"Open"});
-  var B=PR.newProject("Granulation expansion",["URS","Vendor selection","Purchase order","Manufacturing at vendor","FAT","Shipping and customs","Installation","SAT / commissioning","IQ","OQ","PQ / PPQ","Release for production"]);B.company="Sample Pharma Co.";B.site="Building B";B.owner="Project lead";
+  var B=PR.newProject("Granulation expansion",["URS","Vendor selection","Purchase order","Manufacturing at vendor","FAT","Shipping and customs","Installation","SAT / commissioning","IQ","OQ","PQ","QA release for GMP use"]);B.company="Sample Pharma Co.";B.site="Building B";B.owner="Project lead";
   var d2=[10,20,10,84,4,28,28,14,12,14,21,7];
   add(B,"Fluid bed dryer","Granulation / Suite 3","Vendor E",420000,140000,"",-10,d2,[250,285]);
   add(B,"High shear granulator","Granulation / Suite 3","Vendor F",310000,90000,"",5,d2.map(function(x,i){return i===3?70:x}),[270,296]);
   add(B,"Intermediate bulk container blender","Granulation / Suite 4","Vendor G",160000,0,"",30,d2,null);
-  /* production stops run from the first site phase to the end of SAT / commissioning */
-  [A,B].forEach(function(P){P.items.forEach(function(m){if(m.stopFrom==null)return;var ss=[],ee=[];P.phases.forEach(function(ph,k){if(ph.stage==="Site"&&num(m.ph[k].s)){ss.push(m.ph[k].s);ee.push(m.ph[k].e)}});if(ss.length){m.stopFrom=Math.min.apply(null,ss);m.stopTo=Math.max.apply(null,ee)}})});
-  /* links: site and qualification phases follow each other; FAT waits for manufacturing */
-  [A,B].forEach(function(P){var ix=function(n){for(var i=0;i<P.phases.length;i++)if(P.phases[i].short===n)return i;return -1};
-    [["FAT","Mfg"],["Install","Site prep"],["Install","Ship"],["SAT","Install"],["IQ","SAT"],["OQ","IQ"],["PQ","OQ"]].forEach(function(x){var a=ix(x[0]),b=ix(x[1]);if(a>=0&&b>=0&&!P.phases[a].after)P.phases[a].after=P.phases[b].id})});
-  PR.fixShape(db);if(PR.stdDocs){PR.stdDocs(A);A.docs.forEach(function(d,i){if(d.status==="Not started"&&i%3===1)d.status="Draft";if(/FAT protocol/.test(d.type)&&d.item===A.items[0].id){d.status="In review";d.ref="FAT-P-0142"}})}
+  PR.fixShape(db);if(PR.stdDocs){PR.stdDocs(A);A.docs.forEach(function(d,i){var it=PR.findItem(A,d.item),k=PR.findPhase(A,d.phase);if(it&&k>=0&&/^done$/i.test(it.ph[k].status||"")){d.status="Approved";d.ver="1.0"}else if(i%3===1)d.status="Draft";if(/FAT protocol/.test(d.type)&&d.item===A.items[0].id){d.status="In review";d.ref="FAT-P-0142"}})}
   var ph=function(P,sh){for(var i=0;i<P.phases.length;i++)if(P.phases[i].short===sh)return P.phases[i].id;return ""};
   A.actions.forEach(function(a){a.phase="";a.notes=""});A.actions[1].phase=ph(A,"FAT");
   A.risks.push({id:PR.uid(),item:A.items[0].id,phase:ph(A,"Install"),kind:"Risk",title:"Utilities shutdown window not agreed with Production",prob:3,impact:5,response:"Agree the window in the weekly production meeting; book contractors early",owner:"Maintenance",due:TODAY+10,status:"Open",notes:""},

@@ -69,8 +69,8 @@ X.write=function(db){
   var set=db.settings,sv=/servier/i.test(set.style||""),font=sv?"Century Gothic":"Calibri",accent=sv?"242269":"2F5597";
   var sheets=[],P=db.projects;
   /* data sheets */
-  var projRows=[hdrRow(["Project","Company","Site","Owner","Notes","Last updated","RAG","RAG comment","RAG date","ID"])];
-  P.forEach(function(p){projRows.push([p.name,V(p.company),V(p.site),V(p.owner),V(p.notes),D(p.updated),V({G:"Green",A:"Amber",R:"Red"}[p.rag]||""),V(p.ragNote),D(p.ragAt),p.id])});
+  var projRows=[hdrRow(["Project","Company","Site","Owner","Notes","Last updated","RAG","RAG comment","RAG date","Type","ID"])];
+  P.forEach(function(p){projRows.push([p.name,V(p.company),V(p.site),V(p.owner),V(p.notes),D(p.updated),V({G:"Green",A:"Amber",R:"Red"}[p.rag]||""),V(p.ragNote),D(p.ragAt),p.kind==="small"?"Small project":"Equipment project",p.id])});
   var itemH=["Project","Item","Area / line","Vendor","Budget","Spent","Lead","Replaces / comes out","Stop from","Stop to","Notes"],fl=set.fields||[],fixed=itemH.map(function(x){return x.toLowerCase()}).concat(["id","stops site machines"]);
   var fnames=fl.map(function(f){var n=f.name;if(fixed.indexOf(n.toLowerCase())>=0)n+=" (custom)";return n});
   var itemRows=[hdrRow(itemH.concat(fnames,["Stops site machines","ID"]))],anm=function(id){var a=(db.assets||[]).filter(function(x){return x.id===id})[0];return a?(a.bld?a.bld+" / ":"")+a.name:null};
@@ -97,7 +97,7 @@ X.write=function(db){
     ["weekend",(set.weekend||[]).map(function(d){return DN[d]}).join(", ")],["durationUnit",set.durUnit==="cal"?"calendar days":"working days"],["autoLink",set.autoLink?"Yes":"No"],["remindDays",set.remindDays]];
   (set.holidays||[]).forEach(function(h){seRows.push(["holiday",PR.iso(h.d),V(h.name)])});seRows.push(["siteWarn",set.siteWarn]);
   (set.siteViews||[]).forEach(function(v){seRows.push(["siteView",v.name,JSON.stringify({id:v.id,blds:v.blds,lines:v.lines,projs:v.projs,months:v.months,flip:v.flip,newm:v.newm})])});
-  var aRows=[hdrRow(["Building","Line / area","Machine","Code / room","Notes","ID"])];(db.assets||[]).forEach(function(a){aRows.push([V(a.bld),V(a.line),a.name,V(a.code),V(a.notes),a.id])});
+  var aRows=[hdrRow(["Building","Line / area","Machine","Code / room","Notes","Out of service from","ID"])];(db.assets||[]).forEach(function(a){aRows.push([V(a.bld),V(a.line),a.name,V(a.code),V(a.notes),D(a.retire),a.id])});
   var sRows=[hdrRow(["Building","Machine","Stop from","Stop to","Reason","ID"])];(db.astops||[]).forEach(function(x){var a=(db.assets||[]).filter(function(y){return y.id===x.a})[0];if(a)sRows.push([V(a.bld),a.name,D(x.s),D(x.e),V(x.why),x.id])});
   (set.teams||[]).forEach(function(t){seRows.push(["team",t])});(set.companies||[]).forEach(function(c){seRows.push(["company",c])});
   (set.stages||[]).forEach(function(s){seRows.push(["stage",s.name,s.fill,s.text])});
@@ -144,22 +144,22 @@ X.write=function(db){
   sheets.push({name:"Timeline",x:sheetXml(tlSheet)});
   /* site availability: the same weeks-down layout as the plan sheet, values written at save time */
   try{db.projects.forEach(PR.derive);var SM=PR.siteModel({from:PR.monthStart(TODAY),months:12,newm:!(db.assets||[]).length});if(SM.cols.length){var nc=SM.cols.length,sr=[],c0=4;
-    sr[0]=[{v:"Site availability",s:S.title}];sr[1]=[{v:"Written by the Project Roadmap app at each save. X = production stop, W = project work on site while running, R = ready for production. Edit the plan in the app.",s:S.note}];
+    sr[0]=[{v:"Site availability",s:S.title}];sr[1]=[{v:"Written by the Project Roadmap app at each save. X = stopped, W = project work around it, R = new machine ready, - = new machine not in service yet, Out = taken out of service. Edit the plan in the app.",s:S.note}];
     var bRow=[null,null,null,null],lRow=[null,null,null,null],nRow=hdrRow(["Month","Week","From","To"]),mg=[];
     var col=c0;SM.order.forEach(function(b){var B=SM.bld[b],n=0;B.lorder.forEach(function(l){var k=B.lines[l].length;lRow[col+n]={v:l||"-",s:S.kpiL};if(k>1)mg.push(colL(col+n)+"4:"+colL(col+n+k-1)+"4");n+=k});bRow[col]={v:b,s:S.hdr};if(n>1)mg.push(colL(col)+"3:"+colL(col+n-1)+"3");col+=n});
     SM.cols.forEach(function(c,j){nRow[c0+j]={v:c.m.name,s:S.hdr}});SM.order.forEach(function(b,j){nRow[c0+nc+j]={v:b+" running",s:S.hdr}});
     sr[2]=bRow;sr[3]=lRow;sr[4]=nRow;
     SM.weeks.forEach(function(w,i){var r=[w.first?{v:PR.MON[w.m]+" "+w.y,s:S.kpiL}:null,{v:"W"+w.w,s:S.tgrid},{v:serial(w.a),s:S.dgrid},{v:serial(w.b),s:S.dgrid}];
-      SM.cols.forEach(function(c,j){var x=SM.grid[i][j];r.push({v:x==="x"?"X":x==="w"?"W":x==="r"?"R":"",s:S.grid})});SM.order.forEach(function(b){var q=SM.run[i][b];r.push({v:q.n+" / "+q.t,s:S.tgrid})});sr.push(r);if(w.first&&i+3<SM.weeks.length)mg.push("A"+(sr.length)+":A"+(sr.length+3))});
+      SM.cols.forEach(function(c,j){var x=SM.grid[i][j];r.push({v:x==="x"?"X":x==="w"||x==="nw"?"W":x==="r"?"R":x==="n"?"-":x==="o"?"Out":"",s:S.grid})});SM.order.forEach(function(b){var q=SM.run[i][b];r.push({v:q.n+" / "+q.t,s:S.tgrid})});sr.push(r);if(w.first&&i+3<SM.weeks.length)mg.push("A"+(sr.length)+":A"+(sr.length+3))});
     var last=sr.length,rg2="E6:"+colL(c0+nc-1)+last,dx2=dxIdx;
     sheets.push({name:"Site availability",x:sheetXml({rows:sr,cols:[12,7,10,10].concat(SM.cols.map(function(){return 13})).concat(SM.order.map(function(){return 12})),freeze:[5,4],hideGrid:true,tab:"D9534F",heights:{1:26,5:44},merges:mg,
       cf:[{sqref:rg2,rules:[{dxf:dx2("E15759"),f:'E6="X"'},{dxf:dx2("F6C343"),f:'E6="W"'},{dxf:dx2("8CCB7A"),f:'E6="R"'}]}]})})}}catch(e){}
-  sheets.push({name:"Projects",x:sheetXml({rows:projRows,cols:[28,24,22,20,40,14,10,40,13,12],freeze:[1,0],filter:"A1:J"+Math.max(2,projRows.length),tab:"548235",heights:{1:24},dv:[{sqref:"F2:F500",date:1},{sqref:"I2:I500",date:1},{sqref:"G2:G500",list:"Green,Amber,Red"}]})});
+  sheets.push({name:"Projects",x:sheetXml({rows:projRows,cols:[28,24,22,20,40,14,10,40,13,16,12],freeze:[1,0],filter:"A1:K"+Math.max(2,projRows.length),tab:"548235",heights:{1:24},dv:[{sqref:"F2:F500",date:1},{sqref:"I2:I500",date:1},{sqref:"G2:G500",list:"Green,Amber,Red"}]})});
   sheets.push({name:"Items",x:sheetXml({rows:itemRows,cols:[26,28,24,20,13,13,18,24,13,13,36].concat(fl.map(function(){return 18})),freeze:[1,2],filter:"A1:"+colL(itemH.length+fl.length+1)+Math.max(2,itemRows.length),tab:"548235",heights:{1:30},dv:[{sqref:"I2:J"+nI,date:1}]})});
   sheets.push({name:"Tasks",x:sheetXml({rows:taskRows,cols:[26,28,30,13,13,13,9,18,20,28,14,36,13,13,14,10,12,12,30,10],freeze:[1,3],filter:"A1:T"+Math.max(2,taskRows.length),tab:"548235",heights:{1:30},dv:[{sqref:"D2:E"+nT,date:1},{sqref:"M2:N"+nT,date:1},{sqref:"F2:F"+nT,list:stat},{sqref:"M2:N"+nT,date:1}]})});
   sheets.push({name:"Phases",x:sheetXml({rows:phRows,cols:[26,6,36,14,16,10,30,12,12],freeze:[1,0],filter:"A1:I"+Math.max(2,phRows.length),tab:"548235",heights:{1:24},dv:[{sqref:"F2:F500",list:"Yes,No"}]})});
   regSheets.forEach(function(g){sheets.push({name:g.name,x:sheetXml({rows:g.rows,cols:g.widths,freeze:[1,0],filter:"A1:"+colL(g.widths.length-1)+Math.max(2,g.rows.length),tab:"C55A11",heights:{1:30},dv:g.dv})})});
-  sheets.push({name:"Site equipment",x:sheetXml({rows:aRows,cols:[20,22,30,16,36,12],freeze:[1,0],filter:"A1:F"+Math.max(2,aRows.length),tab:"D9534F",heights:{1:24}})});
+  sheets.push({name:"Site equipment",x:sheetXml({rows:aRows,cols:[20,22,30,16,36,14,12],freeze:[1,0],filter:"A1:G"+Math.max(2,aRows.length),tab:"D9534F",heights:{1:24},dv:[{sqref:"F2:F3000",date:1}]})});
   sheets.push({name:"Site stops",x:sheetXml({rows:sRows,cols:[20,30,13,13,40,12],freeze:[1,0],filter:"A1:F"+Math.max(2,sRows.length),tab:"D9534F",heights:{1:24},dv:[{sqref:"C2:D3000",date:1}]})});
   sheets.push({name:"Activity",x:sheetXml({rows:logRows,cols:[17,18,26,60,12],freeze:[1,0],tab:"7F7F7F",heights:{1:24}})});
   sheets.push({name:"Settings",x:sheetXml({rows:seRows,cols:[16,34,16,40,12],freeze:[1,0],tab:"7F7F7F",heights:{1:24}})});
@@ -231,14 +231,14 @@ function fromMaster(sh){
     else if(k==="field"&&v){S0.fields.push({id:str(r.get("extra 3"))||PR.hid("f|"+v),name:v,type:/^(number|date|list)$/.test(str(r.get("extra 1")))?str(r.get("extra 1")):"text",options:str(r.get("extra 2")).split(",").map(function(x){return x.trim()}).filter(Boolean)})}});
   delete S0._t;delete S0._c;delete S0._s;
   table(sh.projects).recs.forEach(function(r){var n=str(r.get("project"));if(!n)return;var p=proj(n);p.company=str(r.get("company"));p.site=str(r.get("site"));p.owner=str(r.get("owner"));p.notes=str(r.get("notes"));p.updated=PR.parseDate(r.get("last updated"),warn,n+", last updated");
-    if(str(r.get("id")))p.id=str(r.get("id"));p.rag={green:"G",amber:"A",red:"R",g:"G",a:"A",r:"R"}[str(r.get("rag")).toLowerCase()]||"";p.ragNote=str(r.get("rag comment"));p.ragAt=PR.parseDate(r.get("rag date"),warn,n+", RAG date")});
+    if(str(r.get("id")))p.id=str(r.get("id"));p.rag={green:"G",amber:"A",red:"R",g:"G",a:"A",r:"R"}[str(r.get("rag")).toLowerCase()]||"";p.ragNote=str(r.get("rag comment"));p.kind=/small/i.test(str(r.get("type")))?"small":"";p.ragAt=PR.parseDate(r.get("rag date"),warn,n+", RAG date")});
   var ph=table(sh.phases).recs.map(function(r){var lg=r.get("lag (work days)");return {p:str(r.get("project")),o:+r.get("#")||0,n:str(r.get("phase")),s:str(r.get("short name")),st:str(r.get("stage")),c:yes(r.get("critical")),id:str(r.get("id")),af:str(r.get("starts after")),lag:num(lg)?Math.round(lg):(+lg||0)}}).filter(function(x){return x.p&&x.n});
   ph.sort(function(a,b){return a.o-b.o});ph.forEach(function(x){var p=proj(x.p);if(!p.phases.some(function(q){return q.name.toLowerCase()===x.n.toLowerCase()}))p.phases.push({id:x.id||PR.hid("ph|"+p.name+"|"+x.n),name:x.n,short:x.s||x.n,stage:x.st||"Other",crit:x.c,after:"",lag:x.lag,_af:x.af})});
   db.projects.forEach(function(p){p.phases.forEach(function(q){if(q._af){var j=phIdx(p,q._af);if(j>=0&&p.phases[j]!==q)q.after=p.phases[j].id;else warn.push(p.name+", "+q.name+': starts after "'+q._af+'", which is not a phase of this project.')}delete q._af})});
   function phIdx(p,n){n=String(n||"").trim().toLowerCase();if(!n)return -1;for(var i=0;i<p.phases.length;i++)if(p.phases[i].id.toLowerCase()===n||p.phases[i].name.toLowerCase()===n)return i;for(var j=0;j<p.phases.length;j++)if((p.phases[j].short||"").toLowerCase()===n)return j;return -1}
   function item(p,name,id){var k=name.toLowerCase(),f=id?p.items.filter(function(m){return m.id===id})[0]:null;if(!f)f=p.items.filter(function(m){return m.name.toLowerCase()===k})[0];if(!f){f=PR.newItem(p,name);f.id=id||PR.hid("i|"+p.name+"|"+name);f.ph=[];p.items.push(f)}return f}
   var fieldCols=S0.fields.map(function(f){return f.name.toLowerCase()});
-  table(sh["site equipment"]).recs.forEach(function(r){var nm=str(r.get("machine"));if(!nm)return;var b=str(r.get("building"));db.assets.push({id:str(r.get("id"))||PR.hid("a|"+b+"|"+nm),name:nm,bld:b,line:str(r.get("line / area")),code:str(r.get("code / room")),notes:str(r.get("notes"))})});
+  table(sh["site equipment"]).recs.forEach(function(r){var nm=str(r.get("machine"));if(!nm)return;var b=str(r.get("building"));db.assets.push({id:str(r.get("id"))||PR.hid("a|"+b+"|"+nm),name:nm,bld:b,line:str(r.get("line / area")),code:str(r.get("code / room")),notes:str(r.get("notes")),retire:PR.parseDate(r.get("out of service from"),warn,nm+", out of service from")})});
   function assetBy(t){t=String(t||"").trim().toLowerCase();if(!t)return null;return db.assets.filter(function(a){return ((a.bld?a.bld+" / ":"")+a.name).toLowerCase()===t})[0]||db.assets.filter(function(a){return a.name.toLowerCase()===t})[0]||null}
   table(sh["site stops"]).recs.forEach(function(r){var a=assetBy((str(r.get("building"))?str(r.get("building"))+" / ":"")+str(r.get("machine")))||assetBy(r.get("machine"));if(!a){if(str(r.get("machine")))warn.push('Site stops: "'+str(r.get("machine"))+'" is not in Site equipment.');return}
     var s1=PR.parseDate(r.get("stop from"),warn,a.name+", stop from"),e1=PR.parseDate(r.get("stop to"),warn,a.name+", stop to");if(s1==null&&e1==null)return;if(s1==null)s1=e1;if(e1==null)e1=s1;if(e1<s1){var t0=s1;s1=e1;e1=t0}
