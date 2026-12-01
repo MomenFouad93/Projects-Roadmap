@@ -285,7 +285,7 @@ PR.renderMain=function(){
 PR.renderAll=function(){
   PR.db.projects.forEach(PR.derive);
   if(PR.db.projects.length&&!PR.P()&&st.view!=="portfolio")st.projId=PR.db.projects[0].id;
-  renderSide();PR.renderMain();PR.renderWarn()};
+  renderSide();PR.renderMain();PR.renderWarn();if(PR.paintBell)PR.paintBell()};
 PR.renderWarn=function(){var w=PR.warnings||[];$("#warn").innerHTML=w.length?'<div class="warn"><b>'+w.length+' cell'+(w.length>1?"s":"")+' could not be read:</b><ul>'+w.slice(0,12).map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+(w.length>12?"<li>and "+(w.length-12)+" more</li>":"")+'</ul><button class="tb" id="dismissWarn">Dismiss</button></div>':""};
 PR.msg=function(t,kind){var n=$("#note");n.textContent=t;n.className="note"+(kind?" "+kind:"");n.hidden=!t};
 })();

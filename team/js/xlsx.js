@@ -147,7 +147,7 @@ X.write=function(db){
     sr[0]=[{v:"Site availability",s:S.title}];sr[1]=[{v:"Written by the Project Roadmap app at each save. X = stopped, W = project work around it, R = new machine ready, - = new machine not in service yet, Out = taken out of service. Edit the plan in the app.",s:S.note}];
     var bRow=[null,null,null,null],lRow=[null,null,null,null],nRow=hdrRow(["Month","Week","From","To"]),mg=[];
     var col=c0;SM.order.forEach(function(b){var B=SM.bld[b],n=0;B.lorder.forEach(function(l){var k=B.lines[l].length;lRow[col+n]={v:l||"-",s:S.kpiL};if(k>1)mg.push(colL(col+n)+"4:"+colL(col+n+k-1)+"4");n+=k});bRow[col]={v:b,s:S.hdr};if(n>1)mg.push(colL(col)+"3:"+colL(col+n-1)+"3");col+=n});
-    SM.cols.forEach(function(c,j){nRow[c0+j]={v:c.m.name,s:S.hdr}});SM.order.forEach(function(b,j){nRow[c0+nc+j]={v:b+" running",s:S.hdr}});
+    SM.cols.forEach(function(c,j){nRow[c0+j]={v:c.name,s:S.hdr}});SM.order.forEach(function(b,j){nRow[c0+nc+j]={v:b+" running",s:S.hdr}});
     sr[2]=bRow;sr[3]=lRow;sr[4]=nRow;
     SM.weeks.forEach(function(w,i){var r=[w.first?{v:PR.MON[w.m]+" "+w.y,s:S.kpiL}:null,{v:"W"+w.w,s:S.tgrid},{v:serial(w.a),s:S.dgrid},{v:serial(w.b),s:S.dgrid}];
       SM.cols.forEach(function(c,j){var x=SM.grid[i][j];r.push({v:x==="x"?"X":x==="w"||x==="nw"?"W":x==="r"?"R":x==="n"?"-":x==="o"?"Out":"",s:S.grid})});SM.order.forEach(function(b){var q=SM.run[i][b];r.push({v:q.n+" / "+q.t,s:S.tgrid})});sr.push(r);if(w.first&&i+3<SM.weeks.length)mg.push("A"+(sr.length)+":A"+(sr.length+3))});

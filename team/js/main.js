@@ -27,9 +27,10 @@ PR.setDbKeep=function(db){var keep={proj:st.projId,view:st.view,open:st.open};PR
   if(!PR.findProject(keep.proj))st.projId=db.projects[0]&&db.projects[0].id;if(st.open!=null&&!(PR.P()&&PR.findItem(PR.P(),st.open))){st.open=null;$("#panel").classList.remove("on");$("#scrim").classList.remove("on")}
   PR.resetHistory();PR.renderAll();if(st.open!=null&&PR.drawPanel)PR.drawPanel()};
 ST.onRemote=function(m){var by=ST.lastBy&&ST.lastBy!==PR.me()?ST.lastBy:"another computer";PR.setDbKeep(m.db);
-  PR.toast("Updated with "+m.theyChanged+" change"+(m.theyChanged===1?"":"s")+" saved by "+by+"."+(m.clash.length?" You both changed "+PR.sync.what(PR.db,m.clash[0].k)+"; your version is kept.":""),m.clash.length?"err":"");
+  var cl=m.clash.filter(function(c){return c.f!=="restored"}),rs=m.clash.filter(function(c){return c.f==="restored"});
+  PR.toast("Updated with "+m.theyChanged+" change"+(m.theyChanged===1?"":"s")+" saved by "+by+"."+(cl.length?" You both changed "+PR.sync.what(PR.db,cl[0].k)+"; your version is kept.":"")+(rs.length?" "+PR.sync.what(PR.db,rs[0].k)+" was deleted by one of you while the other edited it, so it was kept.":""),cl.length||rs.length?"err":"");
   if(PR.checkAlerts)PR.checkAlerts(false)};
-ST.busy=function(){if($(".modal"))return true;var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest("#main,#panel")&&ST.sinceSave<15)};
+ST.busy=function(){if($(".modal"))return true;var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest("#main,#panel"))};
 
 /* ---------- loading a database into the app ---------- */
 PR.setDb=function(db,o){o=o||{};PR.db=db;PR.fixShape(db);PR.warnings=o.warnings||[];db.projects.forEach(PR.derive);sig=PR.links.sig(db);
@@ -78,8 +79,10 @@ async function doOpen0(){
   if(ST.fsa){try{var r=await ST.openPicker();afterLoad(r,ST.fileName)}catch(e){if(e&&e.name==="AbortError")return;openError(e)}}
   else{var f=$("#file");f.value="";f.click()}}
 async function doSave(pick){
-  try{if(ST.fsa&&!PR.me())await PR.askName();
-    var ok=await ST.save({interactive:true,pick:!!pick});if(!ok&&ST.oldWriter)PR.toast("Autosave is paused. Use the bar at the top.","err");if(ok)PR.toast(ST.fsa?"Saved to "+ST.fileName+".":"Excel file downloaded. Open it with Open Excel to continue later.")}
+  try{if(ST.fsa&&!PR.me())await PR.askName();ST.lastClash=null;
+    var ok=await ST.save({interactive:true,pick:!!pick});if(!ok&&ST.oldWriter)PR.toast("Autosave is paused. Use the bar at the top.","err");
+    if(ok){var cl=(ST.lastClash||[]).filter(function(c){return c.f!=="restored"}),rs=(ST.lastClash||[]).filter(function(c){return c.f==="restored"});
+      PR.toast((ST.fsa?"Saved to "+ST.fileName+".":"Excel file downloaded. Open it with Open Excel to continue later.")+(cl.length?" You and a colleague both changed "+PR.sync.what(PR.db,cl[0].k)+"; your version is kept.":"")+(rs.length?" "+PR.sync.what(PR.db,rs[0].k)+" was deleted by one of you while the other edited it, so it was kept.":""),cl.length||rs.length?"err":"")}}
   catch(e){PR.toast("Could not save: "+(e&&e.message||e)+(ST.fsa?" Try Save as to choose another place.":""),"err")}}
 PR.doSave=doSave;
 

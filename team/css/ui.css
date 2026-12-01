@@ -423,3 +423,4 @@ svg.lk .hd{fill:color-mix(in srgb,var(--ink) 55%,transparent);stroke:none}svg.lk
 .ptype{display:grid;gap:8px;margin-top:12px}.ptype label{display:grid;grid-template-columns:20px 1fr;gap:2px 8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
 .ptype label:has(input:checked){border-color:var(--accent);background:var(--sel)}.ptype input{grid-row:span 2;margin-top:3px}.ptype span{font-size:12.5px;color:var(--muted)}
 .r-log td.t-text:nth-child(5){min-width:340px}
+.heat td{opacity:.55}[data-theme=dark] .heat td{opacity:.7}

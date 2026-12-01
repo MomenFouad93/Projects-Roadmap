@@ -16,7 +16,7 @@ PR.dueItems=function(o){o=o||{};var db=PR.db,days=o.days!=null?o.days:(db.settin
   out.sort(function(a,b){return (a.d==null?9e9:a.d)-(b.d==null?9e9:b.d)});return out};
 PR.dueLi=function(x){var n=x.d==null?"":x.d<TODAY?(TODAY-x.d)+" day"+(TODAY-x.d===1?"":"s")+" late":x.d===TODAY?"today":"in "+(x.d-TODAY)+" day"+(x.d-TODAY===1?"":"s");
   return '<li tabindex="0" data-nav="'+esc(JSON.stringify(x.nav))+'"><span class="d'+(x.over?" red":"")+'">'+(x.d!=null?PR.fmt(x.d):"!")+'</span><span><span class="k k-'+x.kind+'">'+KIND[x.kind]+'</span> <b>'+esc(x.title)+'</b> <span class="sub">'+esc([x.sub,x.P.name,x.owner].filter(Boolean).join(" · "))+'</span></span><span class="w'+(x.over?" red":"")+'">'+n+'</span></li>'};
-PR.go=function(nav){if(!nav)return;if(nav.site){st.view="portfolio";st.pview="site";PR.closePanel();PR.renderAll();PR.assetDialog(nav.site);return}if(nav.proj){st.projId=nav.proj}if(nav.view){st.view=nav.view;st.hl=nav.hl||null;st.rf={status:"all",item:"",mine:false,q:""};PR.closePanel();PR.renderAll();window.scrollTo(0,0);return}
+PR.go=function(nav){if(!nav)return;window.scrollTo(0,0);if(nav.site){st.view="portfolio";st.pview="site";PR.closePanel();PR.renderAll();PR.assetDialog(nav.site);return}if(nav.proj){st.projId=nav.proj}if(nav.view){st.view=nav.view;st.hl=nav.hl||null;st.rf={status:"all",item:"",mine:false,q:""};PR.closePanel();PR.renderAll();return}
   if(st.view==="portfolio"||PR.isReg(st.view))st.view="gantt";PR.renderAll();if(nav.m)PR.openPanel(nav.m,nav.p)};
 
 /* ---------- bell ---------- */
@@ -24,7 +24,7 @@ PR.paintBell=function(){var b=$("#bellBtn");if(!b||!PR.db)return;var l=PR.dueIte
   b.innerHTML=PR.icon("bell")+(l.length?'<i class="bd'+(od?" od":"")+'">'+(od||l.length)+'</i>':"");b.title=od?od+" overdue, "+(l.length-od)+" due soon":l.length?l.length+" due soon":"Nothing due"};
 PR.alertsDialog=function(){var mine=false;
   function body(){var l=PR.dueItems({warn:true,mine:mine}),od=l.filter(function(x){return x.over}),soon=l.filter(function(x){return !x.over&&!x.warn}),w=l.filter(function(x){return x.warn});
-    var sec=function(t,a,cls){return a.length?'<h3 class="'+(cls||"")+'">'+t+' ('+a.length+')</h3><ul class="alist">'+a.slice(0,60).map(PR.dueLi).join("")+'</ul>':""};
+    var sec=function(t,a,cls){return a.length?'<h3 class="'+(cls||"")+'">'+t+' ('+a.length+')</h3><ul class="alist">'+a.slice(0,60).map(PR.dueLi).join("")+'</ul>'+(a.length>60?'<p class="sub">And '+(a.length-60)+' more. Use the registers\' Overdue filter to see them all.</p>':""):""};
     return '<div class="atop"><label class="chk"><input type="checkbox" id="alMine"'+(mine?" checked":"")+'> Only mine'+(PR.me()?" ("+esc(PR.me())+")":"")+'</label>'+(("Notification" in window)&&Notification.permission!=="granted"?'<button class="tb" id="alNotif">Turn on desktop notifications</button>':"")+'</div>'+
       (l.length?sec("Overdue",od,"red")+sec("Due in the next "+PR.db.settings.remindDays+" days",soon)+sec("Warnings",w):'<p class="empty">Nothing is overdue or due soon'+(mine?" for you":"")+'.</p>')+
       '<p class="sub">Covers actions, documents, change controls, risk reviews and late phases in every project. Desktop notifications appear only while this app is open in a tab or installed window.</p>'}

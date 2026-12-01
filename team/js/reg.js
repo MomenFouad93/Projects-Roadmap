@@ -39,7 +39,7 @@ PR.effDue=function(P,reg,r){if(num(r.due))return {d:r.due,auto:false};
 PR.overdue=function(P,reg,r){if(PR.isClosed(reg,r))return false;var e=PR.effDue(P,reg,r);return e.d!=null&&e.d<TODAY};
 PR.linked=function(P,m,k){var ph=P.phases[k],out={};PR.REGS.forEach(function(g){out[g]=PR.list(P,g).filter(function(r){return ph&&r.phase===ph.id&&(!r.item||!m||r.item===m.id)})});return out};
 PR.me=function(){try{return localStorage.getItem("prt-user")||""}catch(e){return ""}};
-PR.isMine=function(owner){var me=PR.me().trim().toLowerCase();if(!me)return false;var o=String(owner||"").toLowerCase();return o.indexOf(me)>=0||o.indexOf(me.split(/\s+/)[0])>=0};
+PR.isMine=function(owner){var me=PR.me().trim().toLowerCase();if(!me)return false;var o=" "+String(owner||"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ")+" ",w=me.replace(/[^\p{L}\p{N}]+/gu," ").trim();if(!w)return false;return o.indexOf(" "+w+" ")>=0||o.indexOf(" "+w.split(" ")[0]+" ")>=0};
 
 /* ---------- standard documents for pharma equipment phases ---------- */
 var STD=[[/^urs$/i,["URS"]],[/^vendor/i,["Vendor assessment"]],[/^(fmea|risk)/i,["Risk assessment"]],[/^(dq$|design qual)/i,["DQ report"]],[/^fat$/i,["FAT protocol","FAT report"]],[/^install/i,["Drawings / as-built"]],[/^(sat|commission)/i,["SAT protocol","SAT report"]],[/^iq$/i,["IQ protocol","IQ report"]],[/^oq$/i,["OQ protocol","OQ report"]],[/^(pq|ppq)/i,["PQ protocol","PQ report"]],[/^(cv$|cleaning)/i,["Cleaning validation"]],[/^(sop|training)/i,["SOP","Training record"]],[/release/i,["Validation summary report"]]];
@@ -109,7 +109,7 @@ PR.renderRegister=function(P,reg){var st=PR.st;
   if(!list.length)h+='<tr><td colspan="'+(cols.length+2)+'" class="empty">'+(all.length?"Nothing matches the filters.":({actions:"No actions yet. Use + Add action for decisions, approvals and follow-ups.",docs:"No documents yet. Add them one by one, or press Add the standard documents to create the usual URS to PQ set.",risks:"No risks or issues yet. Score each one 1 to 5 for likelihood and impact; 15 or more is high.",changes:"No change controls yet. Link each one to the phase it must be approved before.",punch:"No punch items. Category A items block the next phase; B and C can follow.",log:"Nothing logged yet. Write down what happened, problems found and what was agreed, so nothing is forgotten. Give it a follow-up date to be reminded."})[reg])+'</td></tr>';
   h+='</tbody></table><datalist id="dlTeam">'+(S.teams||[]).map(function(c){return '<option value="'+esc(c)+'">'}).join("")+'</datalist></div></div>';
   $("#main").innerHTML=h;
-  if(st.hl){var row=$('tr[data-r="'+st.hl+'"]');if(row){row.scrollIntoView({block:"center"});var fi=row.querySelector("input,select");if(fi)fi.focus()}st.hl=null}};
+  if(st.hl){var row=$('tr[data-r="'+st.hl+'"]');if(row){row.scrollIntoView({block:"center"});var fi=row.querySelector('[data-k="'+d.titleKey+'"]')||row.querySelector("input,select");if(fi)fi.focus({preventScroll:true})}var was=st.hl;clearTimeout(PR._hlT);PR._hlT=setTimeout(function(){if(st.hl===was)st.hl=null},800)}};
 PR.setRecField=function(P,reg,r,k,v){var c=null;LINK.concat(R[reg].cols).forEach(function(x){if(x.k===k)c=x});if(k==="notes"){r.notes=v;return true}if(!c||c.calc)return false;
   if(c.t==="date"){if(v!==""&&PR.fromIso(v)==null)return false;r[k]=PR.fromIso(v);return true}
   if(c.t==="num"){var n=v===""?null:Math.round(+v);if(n!=null&&(isNaN(n)))return false;if(n!=null)n=Math.max(c.min,Math.min(c.max,n));r[k]=n;return true}

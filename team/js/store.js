@@ -7,7 +7,7 @@ var PR=window.PR,Y=PR.sync,ST=PR.store={fh:null,fileName:"",dirty:false,saving:f
 ST.fsa=!!(window.showSaveFilePicker&&window.showOpenFilePicker);
 ST.onchange=function(){};
 ST.onRemote=function(){return true};   /* set by main.js: puts a merged database on screen; returns false while the user is busy */
-ST.busy=function(){return false};
+ST.busy=function(){return false};ST.busySince=0;
 var kvdb=null;
 function idb(){if(kvdb)return kvdb;kvdb=new Promise(function(res,rej){try{var q=indexedDB.open("project-roadmap-team",1);q.onupgradeneeded=function(){q.result.createObjectStore("kv")};q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}}catch(e){rej(e)}});return kvdb}
 function kv(mode,fn){return idb().then(function(d){return new Promise(function(res,rej){var t=d.transaction("kv",mode),s=t.objectStore("kv"),r=fn(s);t.oncomplete=function(){res(r&&r.result)};t.onerror=function(){rej(t.error)};t.onabort=function(){rej(t.error)}})})}
@@ -47,7 +47,11 @@ function lastSaver(db){var l=db.log||[],e=l[l.length-1];ST.lastBy=e?e.by:"";ST.l
 
 /* the base used for each record: what the file held when we last read or wrote it.
    If the file still holds the value from before our last write, our write was lost (for example a sync clash), so our change is kept. */
-function effBase(T){var BR=ST.BR||{},W=ST.W;if(!W)return BR;var b={};Object.keys(Object.assign({},BR,W,T)).forEach(function(k){var v=(T[k]===BR[k]&&W[k]!==BR[k])?BR[k]:W[k];if(v!=null)b[k]=v});return b}
+function effBase(T){var BR=ST.BR||{},W=ST.W;if(!W)return BR;
+  /* our write carried new activity-log entries; if the file has none of them, our write never arrived (a sync clash), so our changes are still ours to keep.
+     otherwise the other person saw our write, and anything they removed since was removed on purpose */
+  var mine=Object.keys(W).filter(function(k){return k.indexOf("L:")===0&&!(k in BR)}),lost=mine.length>0&&mine.every(function(k){return !(k in T)});
+  if(!lost)return W;var b={};Object.keys(Object.assign({},BR,W,T)).forEach(function(k){var v=(T[k]===BR[k]&&W[k]!==BR[k])?BR[k]:W[k];if(v!=null)b[k]=v});return b}
 /* merge the file's content into the screen. union:true when there is no shared history (merging another file by hand) */
 ST.mergeIn=function(r,o){o=o||{};var T=Y.flat(r.db),M=Y.flat(PR.db),B=o.union?{}:effBase(T),res=Y.merge(B,M,T);
   var db=Y.unflat(res.map,PR.db),theyChanged=Y.diff(B,T).length,same=Y.same(res.map,M);
@@ -59,8 +63,10 @@ ST.pull=async function(f,interactive){
   var r;try{r=await readNow(f)}catch(e){ST.readErr++;ST.lastReadError=e;console.warn("read failed",e);if(ST.readErr>=3)emit();return "error"}ST.readErr=0;
   if(r.fv>PR.FORMAT){ST.readOnly=true;emit();return "newer"}ST.readOnly=false;
   if(r.format==="master"&&r.fv<2&&ST.BR&&ST.BR.set&&!ST.ignoreOld){ST.oldWriter=true;ST.oldFile=r;emit();return "old"}
-  if(!interactive&&ST.busy())return "busy";
-  var m=ST.mergeIn(r);mark(f);
+  if(document.querySelector(".modal")){ST.why="dialog";return "busy"}
+  if(!interactive&&ST.busy()){if(!ST.busySince)ST.busySince=Date.now();if(Date.now()-ST.busySince<60000)return "busy"}
+  ST.busySince=0;var ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.closest&&ae.closest("#main,#panel")){try{ae.blur()}catch(e){}}
+  var m=ST.mergeIn(r);mark(f);ST.lastClash=m.clash;
   if(m.changed)ST.onRemote(m,r);
   ST.dirty=m.dirty;if(m.dirty)ST.sinceSave=Math.max(ST.sinceSave,0);
   emit();return "merged"};
@@ -82,7 +88,7 @@ ST.save=async function(opts){
       else{var p=await perm(!!opts.interactive);if(p!=="granted"){ST.needPerm=true;ST.saving=false;emit();return false}
         var f0=await ST.fh.getFile();
         if(changed(f0)){ST.saving=false;var pr=await ST.pull(f0,!!opts.interactive);ST.saving=true;
-          if(pr==="busy"||pr==="error"||pr==="newer"||pr==="old"){ST.saving=false;emit();if(opts.interactive&&pr==="error")throw new Error("The shared file could not be read just now (it may still be syncing). Try again in a moment.");return false}}}
+          if(pr==="busy"||pr==="error"||pr==="newer"||pr==="old"){ST.saving=false;emit();if(opts.interactive&&pr==="error")throw new Error("The shared file could not be read just now (it may still be syncing). Try again in a moment.");if(opts.interactive&&pr==="busy")throw new Error("Close the open dialog first; a colleague saved meanwhile and their changes are merged before saving.");return false}}}
       var blob=await PR.xlsx.write(PR.db),ver=ST.ver;
       try{var w=await ST.fh.createWritable();await w.write(blob);await w.close()}
       catch(e){if(e&&e.name==="AbortError")throw e;ST.writeErr=(e&&e.name==="NoModificationAllowedError"||/lock|in use|busy|modif/i.test(e&&e.message||""))?"The file is locked. If it is open in Excel on this computer, close it there.":(e&&e.message)||String(e);ST.saving=false;ST.sinceSave=0;emit();if(opts.interactive)throw new Error(ST.writeErr);return false}

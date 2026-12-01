@@ -24,15 +24,35 @@ Y.flat=function(db){var o={},J=JSON.stringify;
   (db.log||[]).forEach(function(e){o["L:"+e.id]=J({at:Math.floor(e.at/60000)*60000,by:n(e.by),proj:n(e.proj),what:n(e.what)})});
   return o};
 function isOrder(k){return k==="PO"||k==="AO"||k.indexOf("PH:")===0||k.indexOf("IO:")===0}
+/* lists (teams, holidays, saved views, linked machines): keep what either side added, drop what either side removed */
+function ekey(x){return x&&typeof x==="object"?(x.id!=null?"i"+x.id:x.d!=null?"d"+x.d:x.name!=null?"n"+String(x.name).toLowerCase():JSON.stringify(x)):JSON.stringify(x)}
+function setMerge(b,m,t){b=Array.isArray(b)?b:[];m=Array.isArray(m)?m:[];t=Array.isArray(t)?t:[];var bk=b.map(ekey),mk=m.map(ekey),tk=t.map(ekey),out=[],seen={};
+  m.forEach(function(x,i){var k=mk[i];if(bk.indexOf(k)>=0&&tk.indexOf(k)<0)return;seen[k]=1;out.push(x)});
+  t.forEach(function(x,i){var k=tk[i];if(seen[k])return;if(bk.indexOf(k)>=0&&mk.indexOf(k)<0)return;seen[k]=1;out.push(x)});return out.length?out:null}
+/* the record a key belongs to */
+function parentOf(k,rec){var p=k.split(":");if(p[0]==="T")return "I:"+p[1];if(p[0]==="I"||p[0]==="R")return rec&&rec.proj?"P:"+rec.proj:null;if(p[0]==="F")return "P:"+p[1];if(p[0]==="AS")return rec&&rec.a?"A:"+rec.a:null;return null}
+function childrenOf(k,map){var p=k.split(":"),out=[];if(p[0]==="P"){var pid=p[1];Object.keys(map).forEach(function(x){if(x==="PH:"+pid||x==="IO:"+pid||x.indexOf("F:"+pid+":")===0)out.push(x);else if(/^(I|R):/.test(x)){try{if(JSON.parse(map[x]).proj===pid)out.push(x)}catch(e){}}})}
+  if(p[0]==="I")Object.keys(map).forEach(function(x){if(x.indexOf("T:"+p[1]+":")===0)out.push(x)});
+  if(p[0]==="A")Object.keys(map).forEach(function(x){if(x.indexOf("AS:")===0){try{if(JSON.parse(map[x]).a===p[1])out.push(x)}catch(e){}}});
+  return out}
 /* three-way merge of flat maps. base = the file as last read, mine = this screen, theirs = the file now */
-Y.merge=function(B,M,T){var out={},clash=[],keys={};[B,M,T].forEach(function(x){Object.keys(x).forEach(function(k){keys[k]=1})});
+Y.merge=function(B,M,T){var out={},clash=[],keys={},kept=[];[B,M,T].forEach(function(x){Object.keys(x).forEach(function(k){keys[k]=1})});
   Object.keys(keys).forEach(function(k){var b=B[k],m=M[k],t=T[k],r;
     if(m===t)r=m;else if(m===b)r=t;else if(t===b)r=m;
-    else if(m==null||t==null)r=m==null?t:m;          /* deleted on one side, edited on the other: keep the edit */
+    else if(m==null||t==null){r=m==null?t:m;if(b!=null)kept.push(k)}          /* deleted on one side, edited on the other: keep the edit */
     else if(isOrder(k)){var a=JSON.parse(m),c=JSON.parse(t);c.forEach(function(id){if(a.indexOf(id)<0)a.push(id)});r=JSON.stringify(a)}
     else{var bo=b?JSON.parse(b):{},mo=JSON.parse(m),to=JSON.parse(t),ro={};Object.keys(Object.assign({},bo,mo,to)).forEach(function(f){var bf=JSON.stringify(bo[f]),mf=JSON.stringify(mo[f]),tf=JSON.stringify(to[f]);
-        if(mf===tf||tf===bf)ro[f]=mo[f];else if(mf===bf)ro[f]=to[f];else{ro[f]=mo[f];clash.push({k:k,f:f})}});r=JSON.stringify(ro)}
+        if(mf===tf||tf===bf)ro[f]=mo[f];else if(mf===bf)ro[f]=to[f];else if(Array.isArray(mo[f])||Array.isArray(to[f]))ro[f]=setMerge(bo[f],mo[f],to[f]);else{ro[f]=mo[f];clash.push({k:k,f:f})}});r=JSON.stringify(ro)}
     if(r!=null)out[k]=r});
+  /* an edit wins over a delete: when something is kept because one person edited it, the record it belongs to comes back with everything under it */
+  function restore(k,d){if(d>3)return;[B,M,T].forEach(function(S){childrenOf(k,S).forEach(function(c){if(out[c]==null&&S[c]!=null){out[c]=S[c];if(/^(I|P|A):/.test(c))restore(c,d+1)}})})}
+  kept.forEach(function(k){if(/^(I|P|A):/.test(k)){restore(k,0);clash.push({k:k,f:"restored"})}});
+  var guard=0,again=true;while(again&&guard++<6){again=false;Object.keys(out).forEach(function(k){var rec;try{rec=JSON.parse(out[k])}catch(e){return}var pk=parentOf(k,rec);if(!pk||out[pk]!=null)return;
+    var src=M[pk]!=null?M:T[pk]!=null?T:B[pk]!=null?B:null;if(!src)return;out[pk]=src[pk];again=true;
+    restore(pk,0);
+    if(pk.indexOf("P:")===0){var ord=JSON.parse(out.PO||"[]");if(ord.indexOf(pk.slice(2))<0){ord.push(pk.slice(2));out.PO=JSON.stringify(ord)}}
+    if(pk.indexOf("A:")===0){var ao=JSON.parse(out.AO||"[]");if(ao.indexOf(pk.slice(2))<0){ao.push(pk.slice(2));out.AO=JSON.stringify(ao)}}
+    clash.push({k:pk,f:"restored"})})}
   return {map:out,clash:clash}};
 /* flat records back into a database */
 Y.unflat=function(o,like){var db={settings:Object.assign(PR.defaultSettings(),JSON.parse(o.set||"{}")),projects:[],log:[],assets:[],astops:[]},J=function(k){return o[k]?JSON.parse(o[k]):null};
@@ -54,7 +74,7 @@ Y.unflat=function(o,like){var db={settings:Object.assign(PR.defaultSettings(),JS
   db.log.sort(function(a,b){return a.at-b.at});
   var ao=J("AO")||[];Object.keys(o).forEach(function(k){if(k.indexOf("A:")===0&&ao.indexOf(k.slice(2))<0)ao.push(k.slice(2))});
   ao.forEach(function(id){var x=J("A:"+id);if(!x)return;db.assets.push({id:id,name:x.name||"",bld:x.bld||"",line:x.line||"",code:x.code||"",notes:x.notes||"",retire:x.retire==null?null:x.retire})});
-  Object.keys(o).forEach(function(k){if(k.indexOf("AS:")===0){var x=JSON.parse(o[k]);db.astops.push({id:k.slice(3),a:x.a,s:x.s,e:x.e,why:x.why||""})}});db.astops.sort(function(a,b){return a.s-b.s});
+  var asd={};Object.keys(o).sort().forEach(function(k){if(k.indexOf("AS:")===0){var x=JSON.parse(o[k]),dk=x.a+"|"+x.s+"|"+x.e;if(asd[dk])return;asd[dk]=1;db.astops.push({id:k.slice(3),a:x.a,s:x.s,e:x.e,why:x.why||""})}});db.astops.sort(function(a,b){return a.s-b.s});
   PR.fixShape(db);return db};
 Y.recOrder=function(db){var o={},i=0;db.projects.forEach(function(P){PR.REGS.forEach(function(g){PR.list(P,g).forEach(function(r){o["R:"+g+":"+r.id]=i++})})});return o};
 Y.same=function(a,b){var ka=Object.keys(a),kb=Object.keys(b);if(ka.length!==kb.length)return false;for(var i=0;i<ka.length;i++)if(a[ka[i]]!==b[ka[i]])return false;return true};
@@ -63,6 +83,7 @@ Y.diff=function(a,b){var d=[];Object.keys(Object.assign({},a,b)).forEach(functio
 Y.what=function(db,k){var p=k.split(":");try{if(p[0]==="I"){var x;db.projects.forEach(function(P){P.items.forEach(function(m){if(m.id===p[1])x=m.name})});return x||"an item"}
   if(p[0]==="T"){var y="";db.projects.forEach(function(P){P.items.forEach(function(m){if(m.id===p[1]){var j=PR.findPhase(P,p[2]);y=m.name+" · "+(j>=0?P.phases[j].name:"phase")}})});return y||"a phase"}
   if(p[0]==="R"){var z="";db.projects.forEach(function(P){var r=PR.findRec(P,p[1],p[2]);if(r)z=PR.REG[p[1]].one+" "+PR.recTitle(p[1],r)});return z||"a register entry"}
+  if(p[0]==="A"){var an=(db.assets||[]).filter(function(x){return x.id===p[1]})[0];return "site machine "+(an?an.name:"")}
   if(p[0]==="P"){var w="";db.projects.forEach(function(P){if(P.id===p[1])w=P.name});return "project "+w}if(p[0]==="set")return "settings"}catch(e){}return k};
 
 /* ---------- activity log ---------- */
