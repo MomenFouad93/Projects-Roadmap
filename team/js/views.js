@@ -172,18 +172,37 @@ function drawLinks(P){var gb=$("#gp .gb"),gl=$("#gl");if(!gb||!gl)return;var o=g
     paths+='<path class="'+(bad?"bad":"")+'" d="M'+x1+' '+y1+' H'+xm+' V'+(y2+(y2>y1?-6:6)*0)+' H'+(x2-2)+'" marker-end="url(#ah'+(bad?"b":"")+')"/>'})})});
   if(!paths)return;var sv=document.createElementNS("http://www.w3.org/2000/svg","svg");sv.setAttribute("class","lk");sv.setAttribute("width",gl.style.width);sv.setAttribute("height",H);sv.style.left=gl.style.left;
   sv.innerHTML='<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="hd"/></marker><marker id="ahb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="hd bad"/></marker></defs>'+paths;gb.appendChild(sv)}
-/* drag a bar to move it, drag its edges to change the dates (mouse and pen; touch scrolls) */
+/* drag a bar to move it, drag its edges to change the dates.
+   Mouse and pen: drag at once. Touch (iPad, phone): press and hold the bar for a moment, then drag; a quick swipe still scrolls. */
 function wireDrag(P){
+  var gp=$("#gp");if(!gp)return;
+  gp.addEventListener("touchmove",function(e){if(PR.dragging)e.preventDefault()},{passive:false});
+  gp.addEventListener("contextmenu",function(e){if(e.target.closest(".bar"))e.preventDefault()});
   $$("#gp .bar").forEach(function(b){b.addEventListener("pointerdown",function(ev){
-    if(ev.pointerType==="touch"||ev.button!==0)return;
+    var touch=ev.pointerType==="touch";if(!touch&&ev.button!==0)return;
     var m=PR.findItem(P,b.dataset.m),i=+b.dataset.p;if(!m)return;var p=m.ph[i];
-    var rect=b.getBoundingClientRect(),edge=Math.min(7,rect.width/3),x0=ev.clientX,mode=ev.clientX-rect.left<edge?"l":rect.right-ev.clientX<edge?"r":"m",s0=p.s,e0=p.e,moved=0,ns=s0,ne=e0,left0=parseFloat(b.style.left),w0=parseFloat(b.style.width);
+    var rect=b.getBoundingClientRect(),ez=touch?Math.min(18,rect.width/4):Math.min(7,rect.width/3),x0=ev.clientX,y0=ev.clientY,mode=ev.clientX-rect.left<ez?"l":rect.right-ev.clientX<ez?"r":"m",s0=p.s,e0=p.e,moved=0,ns=s0,ne=e0,left0=parseFloat(b.style.left),w0=parseFloat(b.style.width);
+    var armed=!touch,timer=null,lastE=ev,done=false;
+    function tip(e){PR.showTip('<b>'+esc(m.name+" · "+P.phases[i].name)+'</b><div class="r2">'+fmt(ns)+" → "+fmtY(ne)+" · "+dur(ns,ne)+'</div>',e)}
+    function arm(){armed=true;PR.dragging=true;b.classList.add("dragging");try{if(navigator.vibrate)navigator.vibrate(12)}catch(x){}tip(lastE)}
+    if(touch)timer=setTimeout(arm,280);else PR.dragging=true;
     try{b.setPointerCapture(ev.pointerId)}catch(e){}
-    function mv(e){var d=Math.round((e.clientX-x0)/st.ppd);if(d===moved)return;moved=d;ns=s0;ne=e0;if(mode!=="r")ns=s0+d;if(mode!=="l")ne=e0+d;if(mode==="l"&&ns>ne)ns=ne;if(mode==="r"&&ne<ns)ne=ns;
-      b.style.left=(left0+(ns-s0)*st.ppd)+"px";b.style.width=Math.max(4,(ne-ns+1)*st.ppd-1)+"px";PR.showTip('<b>'+esc(m.name+" · "+P.phases[i].name)+'</b><div class="r2">'+fmt(ns)+" → "+fmtY(ne)+" · "+dur(ns,ne)+'</div>',e)}
-    function up(){b.removeEventListener("pointermove",mv);b.removeEventListener("pointerup",up);b.removeEventListener("pointercancel",up);PR.hideTip();
-      if(moved){p.s=ns;p.e=ne;PR.suppressClick=true;setTimeout(function(){PR.suppressClick=false},0);st._keepX=$("#gp").scrollLeft;PR.changed("Move "+P.phases[i].name)}}
-    b.addEventListener("pointermove",mv);b.addEventListener("pointerup",up);b.addEventListener("pointercancel",up)})})}
+    function mv(e){lastE=e;
+      if(!armed){if(Math.abs(e.clientX-x0)>8||Math.abs(e.clientY-y0)>8)end(true);return}
+      var d=Math.round((e.clientX-x0)/st.ppd);if(d===moved)return;moved=d;ns=s0;ne=e0;if(mode!=="r")ns=s0+d;if(mode!=="l")ne=e0+d;if(mode==="l"&&ns>ne)ns=ne;if(mode==="r"&&ne<ns)ne=ns;
+      b.style.left=(left0+(ns-s0)*st.ppd)+"px";b.style.width=Math.max(4,(ne-ns+1)*st.ppd-1)+"px";tip(e)}
+    function end(cancel){if(done)return;done=true;clearTimeout(timer);b.removeEventListener("pointermove",mv);b.removeEventListener("pointerup",up);b.removeEventListener("pointercancel",cc);
+      b.classList.remove("dragging");var wasArmed=armed&&touch;PR.dragging=false;PR.hideTip();
+      if(cancel){if(moved){b.style.left=left0+"px";b.style.width=w0+"px"}return}
+      if(moved){if(PR.flushHistory)PR.flushHistory();p.s=ns;p.e=ne;PR.suppressClick=Date.now()+450;st._keepX=$("#gp").scrollLeft;PR.changed("Move "+P.phases[i].name,{now:true})}
+      else if(wasArmed){PR.suppressClick=Date.now()+450;PR.openPanel(m.id,i)}}
+    function up(){end(false)}
+    function cc(){end(true)}
+    b.addEventListener("pointermove",mv);b.addEventListener("pointerup",up);b.addEventListener("pointercancel",cc)})})}
+
+/* the grid layer sits right of the columns; columns hide or show when the window turns (iPad rotation), so keep it aligned */
+PR.alignGantt=function(){var gp=$("#gp"),gl=$("#gl");if(!gp||!gl)return;var c=gp.querySelector(".gh .cols");if(c)gl.style.left=c.getBoundingClientRect().width+"px"};
+(function(){var t=null,w=innerWidth;function on(){clearTimeout(t);t=setTimeout(function(){PR.alignGantt();if(innerWidth!==w){w=innerWidth;PR.hideTip()}},120)}addEventListener("resize",on);addEventListener("orientationchange",on)})();
 
 /* ---------- phase matrix ---------- */
 function renderMatrix(P){var gis=PR.gateIssues(P),list=items(P),idx=P.phases.map(function(p,i){return i}).filter(function(i){return shown(P,i)});
@@ -240,7 +259,7 @@ function renderLegend(P){var h="";
   else if(PR.isReg(st.view)||st.view==="table"){$("#legend").innerHTML=st.view==="table"?'<span>Changes are kept as you type and saved to the Excel file automatically.</span>':"";return}
   else{if(PR.STY()==="classic"){var seen={};P.phases.forEach(function(p,i){if(!shown(P,i))return;var k=p.crit?"Critical":(p.stage||"Other");if(seen[k])return;seen[k]=1;h+='<span><i class="dot" style="background:#'+PR.pc(P,i)+'"></i>'+esc(k)+(p.crit?" ("+esc(p.name)+")":"")+'</span>'})}
     else h=P.phases.map(function(p,i){return shown(P,i)?'<span><i class="dot" style="background:#'+PR.pc(P,i)+'"></i>'+esc(p.name)+(p.crit?" (critical)":"")+'</span>':""}).join("");
-    h+=st.view==="gantt"?'<span><i class="dot" style="background:var(--sum)"></i>Summary</span><span><i class="dot" style="background:var(--ms);transform:rotate(45deg)"></i>Ready for production</span><span><i class="dot" style="background:var(--red)"></i>Production stop</span><span><i class="dot" style="background:#BFBFBF;height:4px;margin-top:3px"></i>Baseline</span><span>Dark line in a bar = % done (italic % = share of planned time passed)</span><span>Drag a bar to move it, drag its ends to change the dates</span>':'<span>Green = done, yellow = now, red = late, grey = on hold</span>'}
+    h+=st.view==="gantt"?'<span><i class="dot" style="background:var(--sum)"></i>Summary</span><span><i class="dot" style="background:var(--ms);transform:rotate(45deg)"></i>Ready for production</span><span><i class="dot" style="background:var(--red)"></i>Production stop</span><span><i class="dot" style="background:#BFBFBF;height:4px;margin-top:3px"></i>Baseline</span><span>Dark line in a bar = % done (italic % = share of planned time passed)</span><span>Drag a bar to move it, drag its ends to change the dates (on a tablet: press and hold, then drag)</span>':'<span>Green = done, yellow = now, red = late, grey = on hold</span>'}
   $("#legend").innerHTML=h}
 
 /* ---------- welcome ---------- */

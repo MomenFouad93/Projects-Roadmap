@@ -14,7 +14,8 @@ function restore(s){PR.db=JSON.parse(s);PR.fixShape(PR.db);if(!PR.findProject(st
 PR.undo=function(){flush();if(hi>0){hi--;restore(hist[hi])}};
 PR.redo=function(){flush();if(hi<hist.length-1){hi++;restore(hist[hi])}};
 /* every edit goes through here. soft = do not rebuild the main view (keeps focus while typing in the table or panel) */
-PR.changed=function(label,o){o=o||{};PR.db.projects.forEach(PR.derive);ST.touch();clearTimeout(hT);hT=setTimeout(flush,500);updUndo();
+PR.flushHistory=function(){if(hT)flush()};
+PR.changed=function(label,o){o=o||{};PR.db.projects.forEach(PR.derive);ST.touch();clearTimeout(hT);if(o.now)flush();else hT=setTimeout(flush,500);updUndo();
   if(o.soft){PR.renderHead();PR.renderSide();return}PR.renderAll()};
 
 /* ---------- loading a database into the app ---------- */
@@ -69,7 +70,7 @@ function selectProject(id){window.scrollTo(0,0);st.projId=id;if(st.view==="portf
 function setTop(){var h=$(".top").offsetHeight;document.documentElement.style.setProperty("--toph",h+"px")}window.addEventListener("resize",setTop);setTop();
 document.addEventListener("click",function(ev){
   var t=ev.target;PR.hideTip();if(document.body.classList.contains("sbopen")&&!t.closest("#rail")&&!t.closest("#menuBtn"))document.body.classList.remove("sbopen");if(PR.presenting())return;
-  if(PR.suppressClick){PR.suppressClick=false;return}
+  if(PR.suppressClick&&Date.now()<PR.suppressClick&&t.closest("#gp")){PR.suppressClick=0;return}
   /* banner */
   if(t.id==="bkSave"||t.closest("#saveBtn")){return doSave(false)}
   if(t.id==="bkRe"){ST.reconnect().then(function(r){if(r&&r.db&&!ST.dirty){PR.setDb(r.db,{warnings:r.warnings})}PR.toast("Reconnected. Autosave is on.");renderBanner()}).catch(function(e){PR.toast("Could not reconnect: "+(e&&e.message||e),"err")});return}
@@ -137,12 +138,12 @@ document.addEventListener("change",function(ev){var t=ev.target;
 document.addEventListener("dragover",function(e){e.preventDefault();document.body.classList.add("drag")});
 document.addEventListener("dragleave",function(e){if(!e.relatedTarget)document.body.classList.remove("drag")});
 document.addEventListener("drop",function(e){e.preventDefault();document.body.classList.remove("drag");var f=e.dataTransfer&&e.dataTransfer.files[0];if(f)openBlob(f)});
-window.addEventListener("beforeunload",function(e){if(ST.dirty){try{ST.saveDraft()}catch(x){}e.preventDefault();e.returnValue="";return ""}});
+window.addEventListener("beforeunload",function(e){if(ST.dirty&&!PR._updating){try{ST.saveDraft()}catch(x){}e.preventDefault();e.returnValue="";return ""}});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var old=TODAY;PR.refreshToday();if(old!==TODAY&&PR.db)PR.renderAll()}});
 var deferred=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;$("#installBtn").hidden=false});
 window.addEventListener("appinstalled",function(){$("#installBtn").hidden=true});
 
-function helpDialog(){PR.modal({title:"How this works",body:'<ul class="help"><li><b>Everything is saved to one master Excel file</b> on your own device. Nothing is uploaded to a server.</li><li>The first <b>Save</b> asks where to create the file. After that the app saves by itself every '+PR.db.settings.autosaveSec+' seconds and when you press Ctrl+S.</li><li>Next time: open the app and press <b>Open Excel</b> (or Reconnect). The Excel file is the same one Excel opens, so you can also edit it there and reload it here.</li><li>Click any bar or row to edit it. <b>Drag a bar</b> on the Gantt to move it, drag its ends to change the dates.</li><li>Use <b>Phases</b> to change the steps of a project, <b>Settings</b> for teams, colours and extra fields, and <b>Export</b> for PDF, PowerPoint or a web page.</li><li>Ctrl+Z undoes, Ctrl+Y redoes.</li></ul><p class="sub">Safari on iPhone and iPad cannot write into a file by itself, so Save downloads the Excel file there.</p><p class="sub">This is a planning tool, not a GMP record. It has no user identity, signatures or change history, so keep approvals and controlled documents in your QMS.</p>',buttons:[{label:"Close",kind:"pri"}]})}
+function helpDialog(){PR.modal({title:"How this works",body:'<ul class="help"><li><b>Everything is saved to one master Excel file</b> on your own device. Nothing is uploaded to a server.</li><li>The first <b>Save</b> asks where to create the file. After that the app saves by itself every '+PR.db.settings.autosaveSec+' seconds and when you press Ctrl+S.</li><li>Next time: open the app and press <b>Open Excel</b> (or Reconnect). The Excel file is the same one Excel opens, so you can also edit it there and reload it here.</li><li>Click any bar or row to edit it. <b>Drag a bar</b> on the Gantt to move it, drag its ends to change the dates.</li><li>Use <b>Phases</b> to change the steps of a project, <b>Settings</b> for teams, colours and extra fields, and <b>Export</b> for PDF, PowerPoint or a web page.</li><li>Ctrl+Z undoes, Ctrl+Y redoes.</li></ul><p class="sub">Safari on iPhone and iPad cannot write into a file by itself, so Save downloads the Excel file there.</p><p class="sub">This is a planning tool, not a GMP record. It has no user identity, signatures or change history, so keep approvals and controlled documents in your QMS.</p><p class="sub ver">Version '+PR.build+'</p>',buttons:[{label:"Close",kind:"pri"}]})}
 
 /* ---------- start ---------- */
 (async function boot(){
@@ -158,7 +159,7 @@ function helpDialog(){PR.modal({title:"How this works",body:'<ul class="help"><l
   else if(ST.needPerm&&init.draft&&init.draft.json){try{var d3=JSON.parse(init.draft.json);if(d3.projects&&d3.projects.length){PR.setDb(d3,{dirty:!!init.draft.dirty});loaded=true}}catch(e){}}
   if(!loaded){PR.renderAll();}
   renderBanner();paintPill(ST.status());
-  if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
+  try{PR.registerSW()}catch(e){}
   window.__ready=true;
 })();
 })();

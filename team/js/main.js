@@ -16,11 +16,12 @@ PR.undo=function(){flush();if(hi>0){hi--;restore(hist[hi])}};
 PR.redo=function(){flush();if(hi<hist.length-1){hi++;restore(hist[hi])}};
 /* every edit goes through here. soft = do not rebuild the main view (keeps focus while typing in the table or panel) */
 var sig=null;
+PR.flushHistory=function(){if(hT)flush()};
 PR.changed=function(label,o){o=o||{};
   /* phases that wait for a moved phase move with it */
   var lk=PR.links.afterEdit(sig);sig=PR.links.sig(PR.db);
   if(lk.moved||lk.stuck){o.soft=false;setTimeout(function(){PR.toast((lk.moved?"Moved "+lk.moved+" linked phase"+(lk.moved>1?"s":"")+" later to keep the links. ":"")+(lk.stuck?lk.stuck+" linked phase"+(lk.stuck>1?"s are":" is")+" already started or done, so not moved; it is flagged.":"")+(lk.moved?"Undo reverts it.":""),lk.stuck?"err":"")},30);if(st.open!=null&&PR.drawPanel)setTimeout(PR.drawPanel,0)}
-  PR.db.projects.forEach(PR.derive);if(label)PR.sync.log(label);ST.touch();clearTimeout(hT);hT=setTimeout(flush,500);updUndo();
+  PR.db.projects.forEach(PR.derive);if(label)PR.sync.log(label);ST.touch();clearTimeout(hT);if(o.now)flush();else hT=setTimeout(flush,500);updUndo();
   if(o.soft){PR.renderHead();PR.renderSide();if(PR.paintBell)PR.paintBell();return}PR.renderAll()};
 /* a merged database from the shared file goes on screen without losing the user's place */
 PR.setDbKeep=function(db){var keep={proj:st.projId,view:st.view,open:st.open};PR.db=db;PR.fixShape(db);db.projects.forEach(PR.derive);sig=PR.links.sig(db);
@@ -91,7 +92,7 @@ function selectProject(id){window.scrollTo(0,0);st.projId=id;var sp=PR.findProje
 function setTop(){var h=$(".top").offsetHeight;document.documentElement.style.setProperty("--toph",h+"px")}window.addEventListener("resize",setTop);setTop();
 document.addEventListener("click",function(ev){
   var t=ev.target;PR.hideTip();if(document.body.classList.contains("sbopen")&&!t.closest("#rail")&&!t.closest("#menuBtn"))document.body.classList.remove("sbopen");if(PR.presenting())return;
-  if(PR.suppressClick){PR.suppressClick=false;return}
+  if(PR.suppressClick&&Date.now()<PR.suppressClick&&t.closest("#gp")){PR.suppressClick=0;return}
   /* banner */
   if(t.id==="bkSave"||t.closest("#saveBtn")){return doSave(false)}
   if(t.id==="bkRe"){ST.reconnect().then(function(x){if(x){if(ST.BR){ST.markFile({lastModified:-1,size:-1});ST.pull(x.f,true)}else if(!ST.dirty){ST.markFile(x.f);ST.BR=PR.sync.flat(x.r.db);ST.W=ST.BR;PR.setDb(x.r.db,{warnings:x.r.warnings})}PR.toast("Reconnected. Autosave is on.")}renderBanner()}).catch(function(e){PR.toast("Could not reconnect: "+(e&&e.message||e),"err")});return}
@@ -180,7 +181,7 @@ document.addEventListener("change",function(ev){var t=ev.target;
 document.addEventListener("dragover",function(e){e.preventDefault();document.body.classList.add("drag")});
 document.addEventListener("dragleave",function(e){if(!e.relatedTarget)document.body.classList.remove("drag")});
 document.addEventListener("drop",function(e){e.preventDefault();document.body.classList.remove("drag");var f=e.dataTransfer&&e.dataTransfer.files[0];if(f)openBlob(f)});
-window.addEventListener("beforeunload",function(e){if(ST.dirty){try{ST.saveDraft()}catch(x){}e.preventDefault();e.returnValue="";return ""}});
+window.addEventListener("beforeunload",function(e){if(ST.dirty&&!PR._updating){try{ST.saveDraft()}catch(x){}e.preventDefault();e.returnValue="";return ""}});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var old=TODAY;PR.refreshToday();if(old!==TODAY&&PR.db)PR.renderAll()}});
 var deferred=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;$("#installBtn").hidden=false});
 window.addEventListener("appinstalled",function(){$("#installBtn").hidden=true});
@@ -193,7 +194,7 @@ function helpDialog(){PR.modal({title:"How this works",wide:true,body:'<ul class
   '<li><b>All projects</b> has three tabs: Projects, Timeline (several projects together) and Site availability (which machines stop which week).</li>'+
   '<li>Ctrl+K searches, Ctrl+S saves, Ctrl+Z undoes, Ctrl+Y redoes.</li></ul>'+
   '<p class="sub">Keep the file closed in desktop Excel while working in the app (Excel locks it). Safari on iPhone cannot write into a file by itself, so there the app is for review.</p>'+
-  '<p class="sub">This is a planning tool, not a GMP record. Names in the activity log are typed by each person and are not verified, and there are no signatures, so keep approvals and controlled documents in your QMS.</p>',buttons:[{label:"Close",kind:"pri"}]})}
+  '<p class="sub">This is a planning tool, not a GMP record. Names in the activity log are typed by each person and are not verified, and there are no signatures, so keep approvals and controlled documents in your QMS.</p><p class="sub ver">Version '+PR.build+'</p>',buttons:[{label:"Close",kind:"pri"}]})}
 
 /* ---------- start ---------- */
 (async function boot(){
@@ -214,7 +215,7 @@ function helpDialog(){PR.modal({title:"How this works",wide:true,body:'<ul class
   else if(ST.needPerm&&init.draft&&init.draft.json){try{var d3=JSON.parse(init.draft.json);if(d3.projects&&d3.projects.length){PR.setDb(d3,{dirty:!!init.draft.dirty});loaded=true}}catch(e){}}
   if(!loaded){PR.renderAll();}
   renderBanner();paintPill(ST.status());
-  if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
+  try{PR.registerSW()}catch(e){}
   window.__ready=true;
 })();
 })();

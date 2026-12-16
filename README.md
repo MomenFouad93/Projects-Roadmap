@@ -22,3 +22,11 @@ Everything stays in your browser and in your Excel file. The sample data is inve
 
 ## Development
 Plain HTML, CSS and JavaScript, no build step. Serve the folder with any static server (`python3 -m http.server`) and open `index.html`. Deployed from the `gh-pages` branch.
+
+The team version lives in `team/` (its own link, service worker, cache and version).
+
+### Releasing (updates reach every installed copy)
+Run `node tools/bump.js YYYY.MM.DD.N` before each release. It sets the same version in `sw.js`, `js/update.js` and `version.json` for the main app and the team version. Open copies check `version.json` on start, when the tab or app comes back, and every 20 minutes: an idle copy reloads itself, a busy one shows "A new version is ready / Update now". The version is shown at the bottom of the side bar, in Help and in Settings.
+
+### Tablets
+On an iPad or phone, press and hold a Gantt bar for a moment, then drag it; a quick swipe scrolls.
