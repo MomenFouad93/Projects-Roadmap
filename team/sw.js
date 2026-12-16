@@ -1,6 +1,6 @@
 /* Project Roadmap Team service worker. Code and data: network first (always the newest version when online), cache only when offline.
    Icons: cache first. VERSION must equal version.json and BUILD in js/update.js (tools/bump.js sets all three). */
-var VERSION="2026.12.16.1";
+var VERSION="2026.12.16.2";
 var V="roadmap-team-v"+VERSION;
 var ASSETS=["./","index.html","css/app.css","css/ui.css","js/lib/pptxgen.bundle.js","js/icons.js","js/sched.js","js/reg.js","js/sync.js","js/site.js","js/alerts.js","js/core.js","js/update.js","js/xlsx.js","js/store.js","js/views.js","js/editor.js","js/export.js","js/main.js","manifest.webmanifest","version.json","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","icons/apple-touch-icon.png"];
 var SCOPE=new URL(self.registration.scope).pathname;

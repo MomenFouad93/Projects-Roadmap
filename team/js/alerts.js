@@ -1,4 +1,4 @@
-/* Project Roadmap: due and overdue alerts (bell, popup once a day, desktop notifications), search, project status dialog, sharing dialog. */
+/* Project Roadmap: due and overdue alerts (bell with count, list opens from the bell only, desktop notifications), search, project status dialog, sharing dialog. */
 (function(){
 "use strict";
 var PR=window.PR,$=PR.$,$$=PR.$$,esc=PR.esc,num=PR.num,st=PR.st,ST=PR.store;
@@ -40,10 +40,10 @@ function notify(force){if(!("Notification" in window)||Notification.permission!=
   seen.keys=l.map(function(x){return x.key});lsSet("prt-notified",JSON.stringify(seen));
   var opt={body:body,tag:"roadmap-due",icon:"icons/icon-192.png",badge:"icons/icon-192.png",renotify:true};
   if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(function(r){r.showNotification(title,opt)}).catch(function(){try{new Notification(title,opt)}catch(e){}});else{try{new Notification(title,opt)}catch(e){}}}
-/* on load: open the list once a day when something is overdue. later: a toast and a desktop notification when something new becomes overdue */
+/* on load: only the bell badge (and a desktop notification if the user turned them on). later: a toast and a desktop notification when something new becomes overdue */
 var lastOver=null;
 PR.checkAlerts=function(onLoad){if(!PR.db||!PR.db.projects.length)return;PR.paintBell();var od=PR.dueItems().filter(function(x){return x.over}),keys=od.map(function(x){return x.key});
-  if(onLoad){var day=lsGet("prt-alert-day"),snz=+lsGet("prt-snooze");if(od.length&&day!==String(TODAY)&&snz!==TODAY&&!$(".modal")){lsSet("prt-alert-day",String(TODAY));PR.alertsDialog()}notify(false)}
+  if(onLoad){notify(false)}/* never opens a window by itself (it interrupted presentations); the bell badge shows the count, a click on the bell opens the list */
   else if(lastOver){var nw=keys.filter(function(k){return lastOver.indexOf(k)<0});if(nw.length){PR.toast(nw.length+" more item"+(nw.length>1?"s are":" is")+" now overdue. Open the bell to see "+(nw.length>1?"them":"it")+".","err");notify(false)}}
   lastOver=keys};
 setInterval(function(){var old=TODAY;PR.refreshToday();if(old!==TODAY&&PR.db)PR.renderAll();PR.checkAlerts(false)},10*60*1000);

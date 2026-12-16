@@ -2,7 +2,7 @@
    BUILD must equal "version" in version.json and the version in sw.js (tools/bump.js sets all three). */
 (function(){
 "use strict";
-var BUILD="2026.12.16.1";
+var BUILD="2026.12.16.2";
 var PR=window.PR=window.PR||{};PR.build=BUILD;
 var KEY="pr-update-tries",last=Date.now(),pending=null,reg=null,bar=null,hadCtrl=false,reloading=false;
 ["pointerdown","keydown","wheel","touchstart"].forEach(function(t){addEventListener(t,function(){last=Date.now()},{passive:true,capture:true})});
