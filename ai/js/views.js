@@ -100,7 +100,7 @@ function overview(){
     var a=ss.length?Math.min.apply(null,ss):null,b=ee.length?Math.max.apply(null,ee):null;if(a!=null){lo=Math.min(lo,a);hi=Math.max(hi,b)}rows.push({P:P,a:a,b:b})});
   lo=PR.monthStart?PR.monthStart(lo):lo;var span=hi-lo+1,X=function(d){return (d-lo)/span*100};
   var ticks="",grid="",d0=dt(lo),y=d0.getUTCFullYear(),mo=d0.getUTCMonth(),step=span>520?3:1,k=0;
-  for(var d=PR.dayOf(y,mo,1);d<=hi;){var o=dt(d);if(k%step===0)ticks+='<span style="left:'+X(d)+'%">'+MON[o.getUTCMonth()]+(o.getUTCMonth()===0||k===0?" "+String(o.getUTCFullYear()).slice(2):"")+'</span>';grid+='<i style="left:'+X(d)+'%"></i>';k++;mo++;if(mo>11){mo=0;y++}d=PR.dayOf(y,mo,1)}
+  for(var d=PR.dayOf(y,mo,1);d<=hi;){var o=dt(d);if(k%step===0)ticks+='<span style="left:'+X(d)+'%">'+(o.getUTCMonth()===0||k===0?(PR.lang==="zh"?PR.my(o.getUTCMonth(),o.getUTCFullYear()):MON[o.getUTCMonth()]+" "+String(o.getUTCFullYear()).slice(2)):MON[o.getUTCMonth()])+'</span>';grid+='<i style="left:'+X(d)+'%"></i>';k++;mo++;if(mo>11){mo=0;y++}d=PR.dayOf(y,mo,1)}
   var now='<i class="ov-now" style="left:'+X(TODAY)+'%" title="Today"></i>';
   var h='<section class="over"><h2>Roadmap overview</h2><p class="sub">Every project on one timeline. The darker part is the share of planned time already worked.</p><div class="ov-axis"><span></span><div class="ov-ticks">'+ticks+'</div></div>';
   rows.forEach(function(r){var P=r.P,hl=PR.health(P),pp=pctProject(P),bar="",txt="";

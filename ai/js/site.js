@@ -40,7 +40,7 @@ PR.siteModel=function(o){o=o||{};var from=o.from!=null?o.from:PR.monthStart(TODA
 /* ---------- screen ---------- */
 function chip(attr,val,on,label,title){return '<button class="chip" '+attr+'="'+esc(val)+'" aria-pressed="'+on+'"'+(title?' title="'+esc(title)+'"':"")+'>'+label+'</button>'}
 PR.renderSite=function(){var s=st.site,from=s.from!=null?s.from:PR.monthStart(TODAY),M=PR.siteModel({from:from,months:s.months,blds:s.blds,lines:s.lines,projs:s.projs,newm:s.newm}),h="",L=S().itemLabel.toLowerCase();
-  var opts="",d0=PR.monthStart(TODAY)-370;for(var i=0;i<36;i++){var ds=PR.monthStart(d0+i*30.5+15),x=PR.dt(ds);opts+='<option value="'+ds+'"'+(ds===from?" selected":"")+'>'+MON[x.getUTCMonth()]+" "+x.getUTCFullYear()+'</option>'}
+  var opts="",d0=PR.monthStart(TODAY)-370;for(var i=0;i<36;i++){var ds=PR.monthStart(d0+i*30.5+15),x=PR.dt(ds);opts+='<option value="'+ds+'"'+(ds===from?" selected":"")+'>'+PR.my(x.getUTCMonth(),x.getUTCFullYear())+'</option>'}
   var views=S().siteViews||[];
   h+='<div class="sitebar"><label>View <select id="siteView"><option value="">Whole site</option>'+views.map(function(v){return '<option value="'+esc(v.id)+'"'+(v.id===s.view?" selected":"")+'>'+esc(v.name)+'</option>'}).join("")+'</select></label><button class="tb" id="siteSave">Save this view</button>'+(s.view?'<button class="lnk del" id="siteDel">Delete view</button>':"")+
     '<label>From <select id="siteFrom">'+opts+'</select></label><label>Show <select id="siteMonths">'+[3,6,12,18,24].map(function(n){return '<option'+(n===s.months?" selected":"")+'>'+n+'</option>'}).join("")+'</select> months</label>'+
@@ -63,12 +63,12 @@ PR.renderSite=function(){var s=st.site,from=s.from!=null?s.from:PR.monthStart(TO
     h+='<div class="site"><table><thead><tr><th rowspan="3" class="sh">Month</th><th rowspan="3" class="sh">Week</th><th rowspan="3" class="sh">From</th><th rowspan="3" class="sh">To</th>'+M.order.map(function(b){var n=0;M.cols.forEach(function(c){if(c.b===b)n++});return '<th colspan="'+n+'" class="bh">'+esc(b)+'</th>'}).join("")+M.order.map(function(b){return '<th rowspan="3" class="rh">'+esc(b)+' running</th>'}).join("")+'</tr><tr>';
     M.order.forEach(function(b){M.bld[b].lorder.forEach(function(l){h+='<th colspan="'+M.bld[b].lines[l].length+'" class="lh">'+esc(l||"-")+'</th>'})});
     h+='</tr><tr>'+M.cols.map(head).join("")+'</tr></thead><tbody>';
-    M.weeks.forEach(function(w,i){var lowRow=M.order.some(function(b){return M.run[i][b].low});h+='<tr class="'+(w.first?"smf":"")+(isNow(w)?" snow":"")+(lowRow?" cap":"")+'">'+(w.first?'<th rowspan="4" class="mo">'+MON[w.m]+" "+w.y+'</th>':"")+'<td class="wk">W'+w.w+'</td><td class="dd">'+PR.fmt(w.a)+'</td><td class="dd">'+PR.fmt(w.b)+'</td>'+
+    M.weeks.forEach(function(w,i){var lowRow=M.order.some(function(b){return M.run[i][b].low});h+='<tr class="'+(w.first?"smf":"")+(isNow(w)?" snow":"")+(lowRow?" cap":"")+'">'+(w.first?'<th rowspan="4" class="mo">'+PR.my(w.m,w.y)+'</th>':"")+'<td class="wk">W'+w.w+'</td><td class="dd">'+PR.fmt(w.a)+'</td><td class="dd">'+PR.fmt(w.b)+'</td>'+
       M.cols.map(function(c){return cell(c,i,w)}).join("")+M.order.map(function(b){var r=M.run[i][b];return '<td class="run'+(r.n<r.t?" lo":"")+(r.low?" cap":"")+'">'+r.n+' / '+r.t+'</td>'}).join("")+'</tr>'});
     h+='</tbody></table></div>'}
   else{
     h+='<div class="site flip"><table><thead><tr><th class="sh" rowspan="2">Line</th><th class="sh" rowspan="2">Machine</th>';var mm={},mk=[];M.weeks.forEach(function(w){var k=w.y+"-"+w.m;if(!mm[k]){mm[k]=0;mk.push(k)}mm[k]++});
-    mk.forEach(function(k){var p=k.split("-");h+='<th colspan="'+mm[k]+'" class="bh">'+MON[+p[1]]+" "+p[0]+'</th>'});h+='</tr><tr>'+M.weeks.map(function(w){return '<th class="wkh'+(isNow(w)?" now":"")+'">W'+w.w+'</th>'}).join("")+'</tr></thead><tbody>';
+    mk.forEach(function(k){var p=k.split("-");h+='<th colspan="'+mm[k]+'" class="bh">'+PR.my(+p[1],p[0])+'</th>'});h+='</tr><tr>'+M.weeks.map(function(w){return '<th class="wkh'+(isNow(w)?" now":"")+'">W'+w.w+'</th>'}).join("")+'</tr></thead><tbody>';
     var lastB=null;M.cols.forEach(function(c){if(c.b!==lastB){lastB=c.b;h+='<tr class="brow"><th colspan="2">'+esc(c.b)+' running</th>'+M.weeks.map(function(w,i){var r=M.run[i][c.b];return '<td class="run'+(r.n<r.t?" lo":"")+(r.low?" cap":"")+'">'+r.n+'/'+r.t+'</td>'}).join("")+'</tr>'}
       h+='<tr><td class="ln">'+esc(c.l||"-")+'</td>'+head(c)+M.weeks.map(function(w,i){return cell(c,i,w,isNow(w)?" now":"")}).join("")+'</tr>'});
     h+='</tbody></table></div>'}
@@ -129,7 +129,7 @@ PR.renderMulti=function(){var T=st.tl,db=PR.db,ps=db.projects.filter(function(P)
     '<div class="row1"><button class="tb" data-tlg="project" aria-pressed="'+(T.group!=="bld")+'">By project</button><button class="tb" data-tlg="bld" aria-pressed="'+(T.group==="bld")+'">By building</button></div>'+
     '<label class="chk"><input type="checkbox" id="tlPh"'+(T.phases?" checked":"")+'> Phase colours</label></div>';
   var ax="",gr="",d=PR.dt(a),y=d.getUTCFullYear(),mo=d.getUTCMonth();for(var g=0;g<240;g++){var ms=PR.dayOf(y,mo,1);if(ms>=b)break;var me=PR.dayOf(y,mo+1,1);var show=ppd>=1.5||mo%3===0;
-    if(show)ax+='<span style="left:'+X(ms)+'px;width:'+((ppd>=1.5?me:PR.dayOf(y,mo+3,1))-ms)*ppd+'px">'+(ppd>=1.5?MON[mo]+(mo===0||g===0?" "+y:""):"Q"+(Math.floor(mo/3)+1)+" "+y)+'</span>';gr+='<i style="left:'+X(ms)+'px"'+(mo===0?' class="yr"':"")+'></i>';mo++;if(mo>11){mo=0;y++}}
+    if(show)ax+='<span style="left:'+X(ms)+'px;width:'+((ppd>=1.5?me:PR.dayOf(y,mo+3,1))-ms)*ppd+'px">'+(ppd>=1.5?(mo===0||g===0?PR.my(mo,y):MON[mo]):"Q"+(Math.floor(mo/3)+1)+" "+y)+'</span>';gr+='<i style="left:'+X(ms)+'px"'+(mo===0?' class="yr"':"")+'></i>';mo++;if(mo>11){mo=0;y++}}
   var rows=[],stages={};
   function itemRow(P,m){var bars="";m.ph.forEach(function(p,k){if(!num(p.s))return;var ph=P.phases[k];stages[(ph.stage||"Other")]=PR.pc(P,k);
       bars+='<i class="seg'+(PR.isLate(p)?" late":"")+'" style="left:'+X(p.s)+'px;width:'+Math.max(2,(p.e-p.s+1)*ppd)+'px;background:'+(T.phases?"#"+PR.pc(P,k):"var(--accent)")+'" title="'+esc(m.name+" · "+ph.name+": "+PR.fmt(p.s)+" to "+PR.fmtY(p.e)+(p.status?" · "+p.status:""))+'"></i>'});

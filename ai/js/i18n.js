@@ -20,14 +20,15 @@ var Z=window.PR_ZH||{exact:{},tpl:[]},EX=Z.exact,cache=new Map(),LEX={};Object.k
 var normS=function(s){return s.replace(/\s+/g," ").trim()};
 /* templates: "Imported {0} projects" -> regex; the Chinese side may reorder {0} {1} */
 var TP=(Z.tpl||[]).map(function(p){var src=normS(p[0]),parts=src.split(/(\{\d+\})/),ids=[],re="",lit="";
-  parts.forEach(function(x){var m=/^\{(\d+)\}$/.exec(x);if(m){ids.push(+m[1]);re+="(.+?)"}else{re+=x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");if(x.length>lit.length)lit=x}});
+  parts.forEach(function(x,j){var m=/^\{(\d+)\}$/.exec(x);if(m){ids.push(+m[1]);var pl=j>0&&/[a-z]$/i.test(parts[j-1])&&!/^[a-z]/i.test(parts[j+1]||"");re+=pl?"((?:e?s)?)":"(.+?)"}else{re+=x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");if(x.length>lit.length)lit=x}});
   return {re:new RegExp("^"+re+"$"),rei:new RegExp("^"+re+"$","i"),ids:ids,dst:p[1],lit:lit.trim(),len:src.replace(/\{\d+\}/g,"").length}}).sort(function(a,b){return b.len-a.len||b.ids.length-a.ids.length});
-function sub(v){var x=normS(v);if(!x)return v;var e=EX[x];if(e!=null)return e;if(/^[\d\s.,:%+\-–\/()]*$/.test(x))return v;var t=tpl(x);if(t!=null)return t;t=dates(x);return t!=null?t:v}
+function sub(v){var x=normS(v);if(!x)return v;var e=EX[x];if(e!=null)return e;if(/^[\d\s.,:%+\-–\/()]*$/.test(x))return v;var t=tpl(x);if(t!=null)return t;t=dates(x);if(t!=null)return t;if(/; |\s[|·]\s/.test(x)){t=tr(x);if(t!==x)return t}return v}
 function tpl(s){var caps=/[A-Z]{2}/.test(s)&&s===s.toUpperCase(),ls=caps?s.toLowerCase():s;for(var i=0;i<TP.length;i++){var T=TP[i];if(T.lit&&ls.indexOf(caps?T.lit.toLowerCase():T.lit)<0)continue;var m=(caps?T.rei:T.re).exec(s);if(!m)continue;
+    if(T.len<6&&T.ids.some(function(id,k){var v=m[k+1];return /[a-z]{2,} [a-z]{2,}/i.test(v)&&!/[\u3400-\u9fff]/.test(sub(v))}))continue;
     var val={};T.ids.forEach(function(id,k){val[id]=sub(m[k+1])});return T.dst.replace(/\{(\d+)\}/g,function(_,d){return val[d]!=null?val[d]:""})}return null}
-function tr(s){if(s==null)return s;var x=normS(String(s));if(!x)return s;if(cache.has(x))return keepWs(s,cache.get(x));
+function tr(s){if(s==null)return s;if(typeof s==="string"&&s.indexOf("\n")>0&&/\S\n\s*\S/.test(s))return s.split("\n").map(function(l){return tr(l)}).join("\n");var x=normS(String(s));if(!x)return s;if(cache.has(x))return keepWs(s,cache.get(x));
   var out=EX[x];if(out==null&&/[A-Z]{2}/.test(x)&&x===x.toUpperCase())out=LEX[x.toLowerCase()];if(out==null)out=dates(x);if(out==null){var y=inl(x);out=EX[y];if(out==null)out=tpl(y);if(out==null&&y!==x)out=y}
-  if(out==null){var sp=/\s+[|·]\s+/.exec(x);if(sp){var bits=x.split(/(\s+[|·]\s+)/),ch=false;bits=bits.map(function(b,i){if(i%2)return b;var o=tr(b);if(o!==b)ch=true;return o});if(ch)out=bits.join("")}}if(out==null)out=x;
+  if(out==null){var sp=/\s+[|·]\s+|; /.exec(x);if(sp){var bits=x.split(/(\s+[|·]\s+|; )/),ch=false;bits=bits.map(function(b,i){if(i%2)return b==="; "?"；":b;var o=tr(b);if(o!==b)ch=true;return o});if(ch)out=bits.join("")}}if(out==null)out=x;
   if(cache.size>20000)cache.clear();cache.set(x,out);return keepWs(s,out)}
 function keepWs(orig,out){if(out===normS(orig))return orig;var a=/^\s*/.exec(orig)[0],b=/\s*$/.exec(orig)[0];return (a?" ":"")+out+(b&&!/[。！？：；，、）]$/.test(out)?" ":"")}
 PR.t=function(s){return tr(s)};
