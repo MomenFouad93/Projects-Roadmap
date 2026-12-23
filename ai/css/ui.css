@@ -478,3 +478,9 @@ body.drag .dropz{border-color:var(--accent);background:var(--sel);color:var(--in
 .pic .tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}
 .pit{width:100%;border-collapse:collapse;font-size:12.5px}.pit th{position:sticky;top:0;background:var(--surface-2);text-align:left;padding:5px 6px;font-weight:600}.pit td{padding:4px 6px;border-top:1px solid var(--line);white-space:nowrap}.pit td:first-child{white-space:normal}.pit tr.grp td{font-weight:700;background:var(--surface-2)}
 .picol{margin-top:10px;font-size:12.5px}.picol summary{cursor:pointer;color:var(--muted)}.picol ul{margin:6px 0 0 18px;padding:0}
+/* Chinese */
+html:lang(zh-CN){--font:"PingFang SC","Microsoft YaHei","Noto Sans SC","Source Han Sans SC","Inter","Segoe UI",system-ui,sans-serif}
+html:lang(zh-CN) body{font-family:var(--font)}
+#langBtn{min-width:46px;font-weight:600}
+
+html:lang(zh-CN) .tdl::after{content:"今天"}

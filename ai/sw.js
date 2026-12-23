@@ -2,7 +2,7 @@
    Icons: cache first. VERSION must equal version.json and BUILD in js/update.js (tools/bump.js sets all three). */
 var VERSION="2026.12.23.1";
 var V="roadmap-docs-v"+VERSION;
-var ASSETS=["./","index.html","css/app.css","css/ui.css","js/lib/pptxgen.bundle.js","js/icons.js","js/sched.js","js/reg.js","js/sync.js","js/site.js","js/alerts.js","js/docs.js","js/planimp.js","js/meeting.js","js/show.js","js/lib/pdf.min.js","js/lib/pdf.worker.min.js","js/core.js","js/update.js","js/xlsx.js","js/store.js","js/views.js","js/editor.js","js/export.js","js/main.js","manifest.webmanifest","version.json","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","icons/apple-touch-icon.png"];
+var ASSETS=["./","index.html","css/app.css","css/ui.css","js/lib/pptxgen.bundle.js","js/icons.js","js/sched.js","js/reg.js","js/sync.js","js/site.js","js/alerts.js","js/docs.js","js/planimp.js","js/meeting.js","js/show.js","js/lib/pdf.min.js","js/lib/pdf.worker.min.js","js/core.js","js/i18n-zh.js","js/i18n.js","js/update.js","js/xlsx.js","js/store.js","js/views.js","js/editor.js","js/export.js","js/main.js","manifest.webmanifest","version.json","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","icons/apple-touch-icon.png"];
 var SCOPE=new URL(self.registration.scope).pathname;
 self.addEventListener("install",function(e){e.waitUntil(caches.open(V).then(function(c){return Promise.all(ASSETS.map(function(u){return fetch(new Request(u,{cache:"reload"})).then(function(r){if(r.ok)return c.put(u==="./"?"index.html":u,r)})}))}).then(function(){return self.skipWaiting()}))});
 /* delete only this app's old caches (the main app one folder up keeps its own) */

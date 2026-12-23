@@ -243,8 +243,10 @@ function body(a){
     var tops=topGroups(c);
     h+='<div class="pic" data-i="'+i+'"><div class="pich"><label class="chk2"><input type="checkbox" data-k="on" '+(c.on?"checked":"")+'> Import</label>'+
       '<input type="text" data-k="name" value="'+esc(c.name)+'" aria-label="Project name">'+
-      '<select data-k="size" aria-label="Project size">'+["small","large","xl"].map(function(s){return '<option value="'+s+'"'+(c.size===s?" selected":"")+'>'+SIZE[s]+'</option>'}).join("")+'</select></div>'+
-      '<p class="sub">From sheet "'+esc(c.sheet)+'" · '+leaves.length+' tasks'+(c.tasks.length>leaves.length?' in '+(c.tasks.length-leaves.length)+' groups':'')+(ss.length?' · '+fmtD(Math.min.apply(null,ss))+' to '+fmtD(Math.max.apply(null,ee)):' · no dates')+(Object.keys(owners).length?' · '+Object.keys(owners).length+' owners':'')+' · sized as '+SIZE[c.size].toLowerCase()+' ('+esc(c.why)+')</p>'+
+      '<select data-k="size" aria-label="Project size" title="Sized from the plan: '+esc(c.why)+'">'+["small","large","xl"].map(function(s){return '<option value="'+s+'"'+(c.size===s?" selected":"")+'>'+SIZE[s]+'</option>'}).join("")+'</select></div>'+
+      (function(){var parts=['From sheet "'+esc(c.sheet)+'"',leaves.length+(leaves.length===1?' task':' tasks')];if(c.tasks.length>leaves.length)parts.push((c.tasks.length-leaves.length)+' groups');
+        parts.push(ss.length?fmtD(Math.min.apply(null,ss))+' to '+fmtD(Math.max.apply(null,ee)):'no dates');var no=Object.keys(owners).length;if(no)parts.push(no+(no===1?' owner':' owners'));
+        return '<p class="sub">'+parts.map(function(x){return '<span>'+x+'</span>'}).join(' · ')+'</p>'})()+
       (tops.length>=2?'<label class="chk2 split"'+(c.size==="xl"?"":" hidden")+'><input type="checkbox" data-k="split" '+(c.split?"checked":"")+'> Split into '+tops.length+' projects, one per top group: '+esc(tops.slice(0,4).map(function(t){return t.name}).join(", "))+(tops.length>4?"…":"")+'</label>':'')+
       '<div class="tw"><table class="pit"><thead><tr><th>Task</th><th>Start</th><th>Finish</th><th>Owner</th><th>Status</th></tr></thead><tbody>'+previewRows(c)+'</tbody></table></div></div>'});
   if(a.sheets.length){h+='<details class="picol"><summary>Columns I used</summary><ul>';a.sheets.forEach(function(s){var cols=s.head.cols||{};h+='<li><b>'+esc(s.name)+'</b>: '+Object.keys(cols).map(function(f){return esc(LBL[f]||f)+' = "'+esc(cols[f])+'"'}).join(", ")+'</li>'});h+='</ul></details>'}

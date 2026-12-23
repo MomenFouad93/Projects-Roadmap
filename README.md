@@ -25,6 +25,8 @@ Plain HTML, CSS and JavaScript, no build step. Serve the folder with any static 
 
 The team version lives in `team/` (its own link, service worker, cache and version).
 
+The Docs version lives in `ai/`: project folders, document reading, meetings, year showcase, **Import plan** (any Excel plan layout, sized and split into projects, reviewed before import), **Export plan** (plain Excel that imports back) and an **English / Chinese** switch (`ai/js/i18n.js` translates the screen, prints and PowerPoint exports from `ai/js/i18n-zh.js`; the master Excel file stays the same).
+
 ### Releasing (updates reach every installed copy)
 Run `node tools/bump.js YYYY.MM.DD.N` before each release. It sets the same version in `sw.js`, `js/update.js` and `version.json` for the main app and the team version. Open copies check `version.json` on start, when the tab or app comes back, and every 20 minutes: an idle copy reloads itself, a busy one shows "A new version is ready / Update now". The version is shown at the bottom of the side bar, in Help and in Settings.
 
