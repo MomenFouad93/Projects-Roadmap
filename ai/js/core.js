@@ -75,13 +75,13 @@ PR.stdLinks=function(phases){var ix=function(n){for(var i=0;i<phases.length;i++)
 PR.blankPh=function(){return {s:null,e:null,status:"",pct:null,exec:"",co:"",teams:[],ref:"",notes:"",bs:null,be:null}};
 /* small internal projects (a spare part made locally, a system to follow up): a few plain steps, topics instead of machines, and a follow-up log */
 PR.SMALL=[{name:"Define the need",short:"Define",stage:"Other"},{name:"Get parts / order",short:"Order",stage:"Other"},{name:"Make / do the work",short:"Work",stage:"Other"},{name:"Test and hand over",short:"Test",stage:"Other"},{name:"Close out",short:"Close",stage:"Other"}];
-PR.L=function(P){return P&&P.kind==="small"?"Topic":PR.db.settings.itemLabel};
+PR.L=function(P){return P&&P.kind==="small"?"Topic":P&&P.rows==="task"?"Task":PR.db.settings.itemLabel};
 PR.newProject=function(name,libNames,kind){
   if(kind==="small"){var sp=PR.newProject(name,[]);sp.kind="small";sp.phases=PR.SMALL.map(function(l){return {id:PR.uid(),name:l.name,short:l.short,stage:l.stage,crit:false,after:"",lag:0}});return sp}
   var src=libNames?libNames.map(function(n){return PR.LIB.filter(function(l){return l.name===n})[0]}).filter(Boolean):PR.LIB.filter(function(l){return l.def});
   var phs=src.map(function(l){return {id:PR.uid(),name:l.name,short:l.short,stage:l.stage,crit:false,after:"",lag:0}});PR.stdLinks(phs);
   return {id:PR.uid(),name:name||"New project",company:"",site:"",owner:"",notes:"",updated:TODAY,
-    phases:phs,items:[],actions:[],docs:[],risks:[],changes:[],punch:[],log:[],files:[],meet:[],folder:"",highlights:"",kind:"",rag:"",ragNote:"",ragAt:null}};
+    phases:phs,items:[],actions:[],docs:[],risks:[],changes:[],punch:[],log:[],files:[],meet:[],folder:"",highlights:"",kind:"",size:"",program:"",rows:"",rag:"",ragNote:"",ragAt:null}};
 PR.newItem=function(P,name){return {id:PR.uid(),name:name||"New "+PR.db.settings.itemLabel.toLowerCase(),loc:"",vendor:"",budget:"",spent:"",lead:"",out:"",stopFrom:null,stopTo:null,notes:"",cf:{},ph:P.phases.map(PR.blankPh)}};
 PR.newAction=function(item,phase){return {id:PR.uid(),item:item||"",phase:phase||"",text:"",owner:"",due:null,status:"Open",notes:""}};
 /* keep every item's phase array the same length as the project's phase list */
@@ -93,7 +93,7 @@ PR.fixShape=function(db){
   if(!Array.isArray(S.weekend))S.weekend=D0.weekend;S.holidays=(S.holidays||[]).filter(function(h){return h&&num(h.d)});S.fields.forEach(function(f){if(!f.id)f.id=PR.hid("f|"+f.name)});
   db.log=Array.isArray(db.log)?db.log:[];db.assets=Array.isArray(db.assets)?db.assets:[];db.astops=(Array.isArray(db.astops)?db.astops:[]).filter(function(x){return x&&num(x.s)&&num(x.e)});
   var aid={};db.assets.forEach(function(a){if(!a.id)a.id=PR.hid("a|"+a.bld+"|"+a.name);aid[a.id]=1;["name","bld","line","code","notes"].forEach(function(k){if(a[k]==null)a[k]=""});if(!num(a.retire))a.retire=null});db.astops=db.astops.filter(function(x){return aid[x.a]});
-  db.projects.forEach(function(P){if(!P.id)P.id=PR.hid("p|"+P.name);P.phases=P.phases||[];P.items=P.items||[];P.actions=P.actions||[];P.docs=P.docs||[];P.risks=P.risks||[];P.changes=P.changes||[];P.punch=P.punch||[];P.log=P.log||[];P.files=P.files||[];P.meet=P.meet||[];if(P.folder==null)P.folder="";if(P.highlights==null)P.highlights="";if(P.kind!=="small")P.kind="";
+  db.projects.forEach(function(P){if(!P.id)P.id=PR.hid("p|"+P.name);P.phases=P.phases||[];P.items=P.items||[];P.actions=P.actions||[];P.docs=P.docs||[];P.risks=P.risks||[];P.changes=P.changes||[];P.punch=P.punch||[];P.log=P.log||[];P.files=P.files||[];P.meet=P.meet||[];if(P.folder==null)P.folder="";if(P.size==null)P.size="";if(P.rows==null)P.rows="";if(P.program==null)P.program="";if(P.highlights==null)P.highlights="";if(P.kind!=="small")P.kind="";
     if(P.rag==null)P.rag="";if(P.ragNote==null)P.ragNote="";
     var seen={};P.phases.forEach(function(ph){if(!ph.id||seen[ph.id])ph.id=PR.hid("ph|"+P.name+"|"+ph.name);seen[ph.id]=1;if(ph.after==null)ph.after="";if(!num(ph.lag))ph.lag=0});
     P.phases.forEach(function(ph){if(ph.after&&!seen[ph.after])ph.after=""});

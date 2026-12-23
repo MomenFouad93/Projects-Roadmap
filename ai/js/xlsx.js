@@ -69,8 +69,8 @@ X.write=function(db){
   var set=db.settings,sv=/servier/i.test(set.style||""),font=sv?"Century Gothic":"Calibri",accent=sv?"242269":"2F5597";
   var sheets=[],P=db.projects;
   /* data sheets */
-  var projRows=[hdrRow(["Project","Company","Site","Owner","Notes","Last updated","RAG","RAG comment","RAG date","Type","Folder","Highlights","ID"])];
-  P.forEach(function(p){projRows.push([p.name,V(p.company),V(p.site),V(p.owner),V(p.notes),D(p.updated),V({G:"Green",A:"Amber",R:"Red"}[p.rag]||""),V(p.ragNote),D(p.ragAt),p.kind==="small"?"Small project":"Equipment project",V(p.folder),V(p.highlights),p.id])});
+  var projRows=[hdrRow(["Project","Company","Site","Owner","Notes","Last updated","RAG","RAG comment","RAG date","Type","Folder","Highlights","ID","Program","Rows"])];
+  P.forEach(function(p){projRows.push([p.name,V(p.company),V(p.site),V(p.owner),V(p.notes),D(p.updated),V({G:"Green",A:"Amber",R:"Red"}[p.rag]||""),V(p.ragNote),D(p.ragAt),p.kind==="small"?"Small project":p.size==="xl"?"Very large project":"Equipment project",V(p.folder),V(p.highlights),p.id,V(p.program),p.rows==="task"?"Tasks":null])});
   var itemH=["Project","Item","Area / line","Vendor","Budget","Spent","Lead","Replaces / comes out","Stop from","Stop to","Notes"],fl=set.fields||[],fixed=itemH.map(function(x){return x.toLowerCase()}).concat(["id","stops site machines"]);
   var fnames=fl.map(function(f){var n=f.name;if(fixed.indexOf(n.toLowerCase())>=0)n+=" (custom)";return n});
   var itemRows=[hdrRow(itemH.concat(fnames,["Stops site machines","ID"]))],anm=function(id){var a=(db.assets||[]).filter(function(x){return x.id===id})[0];return a?(a.bld?a.bld+" / ":"")+a.name:null};
@@ -176,6 +176,21 @@ X.write=function(db){
   zip.file("xl/styles.xml",stylesXml(font,accent).replace("__DXFS__",dxfXml(dx)),{createFolders:false});
   return zip.generateAsync({type:"blob",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})};
 
+/* a plain workbook (any sheets of rows) in the same look, for exports that other people edit in Excel */
+X.simple=function(list){
+  var zip=new JSZip(),n=list.length,ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
+    wb='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>',
+    rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+  list.forEach(function(s,i){var k=i+1;ct+='<Override PartName="/xl/worksheets/sheet'+k+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+    wb+='<sheet name="'+xe(s.name)+'" sheetId="'+k+'" r:id="rId'+k+'"/>';rels+='<Relationship Id="rId'+k+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+k+'.xml"/>';
+    var rows=s.rows.map(function(r,j){return j===0&&s.header!==false?hdrRow(r):r.map(function(c){return typeof c==="object"&&c&&c.date!=null?D(c.date):c})});
+    zip.file("xl/worksheets/sheet"+k+".xml",sheetXml({rows:rows,cols:s.cols,freeze:[1,0],filter:s.rows.length>1?"A1:"+colL(s.rows[0].length-1)+s.rows.length:null,first:i===0}),{createFolders:false})});
+  zip.file("[Content_Types].xml",ct+'</Types>',{createFolders:false});
+  zip.file("_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',{createFolders:false});
+  zip.file("xl/workbook.xml",wb+'</sheets></workbook>',{createFolders:false});zip.file("xl/_rels/workbook.xml.rels",rels+'<Relationship Id="rId'+(n+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',{createFolders:false});
+  zip.file("xl/styles.xml",stylesXml("Calibri","2F5597").replace("__DXFS__",dxfXml([])),{createFolders:false});
+  return zip.generateAsync({type:"blob",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})};
+
 /* ================= reader ================= */
 function colIdx(ref){var m=/^([A-Z]+)/.exec(ref)[1],n=0;for(var i=0;i<m.length;i++)n=n*26+(m.charCodeAt(i)-64);return n-1}
 function xml(t){return new DOMParser().parseFromString(t,"application/xml")}
@@ -184,18 +199,21 @@ function txt(el){return tags(el,"t").filter(function(t){return !t.parentNode||t.
 X.read=function(buf){
   return JSZip.loadAsync(buf).then(function(zip){
     var get=function(n){var f=zip.file(n);return f?f.async("string"):Promise.resolve("")};
-    return Promise.all([get("xl/workbook.xml"),get("xl/_rels/workbook.xml.rels"),get("xl/sharedStrings.xml")]).then(function(r){
+    return Promise.all([get("xl/workbook.xml"),get("xl/_rels/workbook.xml.rels"),get("xl/sharedStrings.xml"),get("xl/styles.xml")]).then(function(r){
       if(!r[0])throw new Error("NOTXLSX");
       var wb=xml(r[0]),rels=xml(r[1]),sst=r[2]?tags(xml(r[2]),"si").map(txt):[],shs=tags(wb,"sheet");
+      /* cell look (indent, bold) helps the plan importer find the outline of a plan; kept off the row keys */
+      var XF=[];try{if(r[3]){var stx=xml(r[3]),fb=tags(tags(stx,"fonts")[0]||stx,"font").map(function(f){return tags(f,"b").length>0}),cx=tags(stx,"cellXfs")[0];
+        if(cx)tags(cx,"xf").forEach(function(x){var al=tags(x,"alignment")[0];XF.push({i:al?+(al.getAttribute("indent")||0):0,b:!!fb[+(x.getAttribute("fontId")||0)]})})}}catch(e){XF=[]}
       return Promise.all(shs.map(function(sh){
         var rid=sh.getAttribute("r:id")||sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
         var rel=tags(rels,"Relationship").filter(function(x){return x.getAttribute("Id")===rid})[0];if(!rel)return {name:sh.getAttribute("name"),rows:{}};
         var target=rel.getAttribute("Target");target=target.charAt(0)==="/"?target.slice(1):"xl/"+target;
-        return get(target).then(function(sx){var rows={};
-          tags(xml(sx),"c").forEach(function(c){var ref=c.getAttribute("r"),t=c.getAttribute("t"),v=tags(c,"v")[0],val="";
+        return get(target).then(function(sx){var rows={},fm={};Object.defineProperty(rows,"$f",{value:fm,enumerable:false});
+          tags(xml(sx),"c").forEach(function(c){var ref=c.getAttribute("r"),t=c.getAttribute("t"),v=tags(c,"v")[0],val="",si=c.getAttribute("s");
             if(t==="s")val=v?sst[+v.textContent]:"";else if(t==="inlineStr")val=txt(c);else if(t==="str"||t==="e")val=v?v.textContent:"";else if(t==="b")val=v?(v.textContent==="1"?"TRUE":"FALSE"):"";else val=v&&v.textContent!==""?Number(v.textContent):"";
-            if(val==="")return;var rr=+/\d+$/.exec(ref)[0];(rows[rr]=rows[rr]||{})[colIdx(ref)]=val});
-          return {name:sh.getAttribute("name"),rows:rows}})})).then(function(list){var out={};list.forEach(function(s){out[(s.name||"").trim().toLowerCase()]=s.rows});return out})})})};
+            if(val==="")return;var rr=+/\d+$/.exec(ref)[0],cc=colIdx(ref);(rows[rr]=rows[rr]||{})[cc]=val;var xf=si!=null&&XF[+si];if(xf&&(xf.i||xf.b))(fm[rr]=fm[rr]||{})[cc]=xf});
+          return {name:sh.getAttribute("name"),rows:rows}})})).then(function(list){var out={};list.forEach(function(s){try{Object.defineProperty(s.rows,"$name",{value:s.name,enumerable:false})}catch(e){}out[(s.name||"").trim().toLowerCase()]=s.rows});return out})})})};
 
 /* a sheet laid out as a table: find the header row, return records keyed by lower-case header */
 function table(rows){
@@ -231,7 +249,7 @@ function fromMaster(sh){
     else if(k==="field"&&v){S0.fields.push({id:str(r.get("extra 3"))||PR.hid("f|"+v),name:v,type:/^(number|date|list)$/.test(str(r.get("extra 1")))?str(r.get("extra 1")):"text",options:str(r.get("extra 2")).split(",").map(function(x){return x.trim()}).filter(Boolean)})}});
   delete S0._t;delete S0._c;delete S0._s;
   table(sh.projects).recs.forEach(function(r){var n=str(r.get("project"));if(!n)return;var p=proj(n);p.company=str(r.get("company"));p.site=str(r.get("site"));p.owner=str(r.get("owner"));p.notes=str(r.get("notes"));p.updated=PR.parseDate(r.get("last updated"),warn,n+", last updated");
-    if(str(r.get("id")))p.id=str(r.get("id"));p.rag={green:"G",amber:"A",red:"R",g:"G",a:"A",r:"R"}[str(r.get("rag")).toLowerCase()]||"";p.ragNote=str(r.get("rag comment"));p.kind=/small/i.test(str(r.get("type")))?"small":"";p.folder=str(r.get("folder"));p.highlights=str(r.get("highlights"));p.ragAt=PR.parseDate(r.get("rag date"),warn,n+", RAG date")});
+    if(str(r.get("id")))p.id=str(r.get("id"));p.rag={green:"G",amber:"A",red:"R",g:"G",a:"A",r:"R"}[str(r.get("rag")).toLowerCase()]||"";p.ragNote=str(r.get("rag comment"));p.kind=/small/i.test(str(r.get("type")))?"small":"";p.size=/very large/i.test(str(r.get("type")))?"xl":p.kind==="small"?"small":"";p.program=str(r.get("program"));p.rows=/task/i.test(str(r.get("rows")))?"task":"";p.folder=str(r.get("folder"));p.highlights=str(r.get("highlights"));p.ragAt=PR.parseDate(r.get("rag date"),warn,n+", RAG date")});
   var ph=table(sh.phases).recs.map(function(r){var lg=r.get("lag (work days)");return {p:str(r.get("project")),o:+r.get("#")||0,n:str(r.get("phase")),s:str(r.get("short name")),st:str(r.get("stage")),c:yes(r.get("critical")),id:str(r.get("id")),af:str(r.get("starts after")),lag:num(lg)?Math.round(lg):(+lg||0)}}).filter(function(x){return x.p&&x.n});
   ph.sort(function(a,b){return a.o-b.o});ph.forEach(function(x){var p=proj(x.p);if(!p.phases.some(function(q){return q.name.toLowerCase()===x.n.toLowerCase()}))p.phases.push({id:x.id||PR.hid("ph|"+p.name+"|"+x.n),name:x.n,short:x.s||x.n,stage:x.st||"Other",crit:x.c,after:"",lag:x.lag,_af:x.af})});
   db.projects.forEach(function(p){p.phases.forEach(function(q){if(q._af){var j=phIdx(p,q._af);if(j>=0&&p.phases[j]!==q)q.after=p.phases[j].id;else warn.push(p.name+", "+q.name+': starts after "'+q._af+'", which is not a phase of this project.')}delete q._af})});

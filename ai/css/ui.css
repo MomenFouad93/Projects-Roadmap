@@ -470,3 +470,11 @@ body.drag .dropz{border-color:var(--accent);background:var(--sel);color:var(--in
 @media (max-width:900px){#saveAsBtn{display:none}}
 .gp .bar,.gp .stp{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .gp .bar.dragging{outline:2px solid var(--accent);outline-offset:2px;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:3}
+/* plan import */
+.pic{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;background:var(--surface)}
+.pich{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pich input[type=text]{flex:1;min-width:200px;font:inherit;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.pich select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.pic .split{margin:4px 0 6px}.pic .split[hidden]{display:none!important}
+.pic .tw{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+.pit{width:100%;border-collapse:collapse;font-size:12.5px}.pit th{position:sticky;top:0;background:var(--surface-2);text-align:left;padding:5px 6px;font-weight:600}.pit td{padding:4px 6px;border-top:1px solid var(--line);white-space:nowrap}.pit td:first-child{white-space:normal}.pit tr.grp td{font-weight:700;background:var(--surface-2)}
+.picol{margin-top:10px;font-size:12.5px}.picol summary{cursor:pointer;color:var(--muted)}.picol ul{margin:6px 0 0 18px;padding:0}

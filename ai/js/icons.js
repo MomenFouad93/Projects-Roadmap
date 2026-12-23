@@ -1,6 +1,8 @@
 /* Small inline icon set. PR.icon("name") returns an svg string. */
 (function(){
 var P={
+ upload:'<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>',
+ download:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
  grid:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>',
  gantt:'<path d="M4 6h8M8 12h12M6 18h9"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',

@@ -5,7 +5,7 @@
 "use strict";
 var PR=window.PR,num=PR.num,Y=PR.sync={};
 var SET=["itemLabel","currency","style","autosaveSec","teams","companies","stages","fields","weekend","holidays","durUnit","autoLink","remindDays","siteWarn","siteViews"];
-var PF=["name","company","site","owner","notes","updated","rag","ragNote","ragAt","kind","folder","highlights"],PHF=["name","short","stage","crit","after","lag"];
+var PF=["name","company","site","owner","notes","updated","rag","ragNote","ragAt","kind","folder","highlights","size","program","rows"],PHF=["name","short","stage","crit","after","lag"];
 var IF=["name","loc","vendor","budget","spent","lead","out","stopFrom","stopTo","notes","cf","stops"],TF=["s","e","status","pct","exec","co","teams","ref","notes","bs","be","link"];
 function n(v){if(v==null)return null;if(typeof v==="string"){v=v.trim();return v===""?null:v}if(typeof v==="number")return isNaN(v)?null:v;if(typeof v==="boolean")return v;if(Array.isArray(v))return v.length?v.map(n):null;
   var o={},k=Object.keys(v).sort(),any=false;k.forEach(function(x){var y=n(v[x]);if(y!=null){o[x]=y;any=true}});return any?o:null}
