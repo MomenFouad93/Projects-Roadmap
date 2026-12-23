@@ -204,8 +204,8 @@ X.read=function(buf){
       var wb=xml(r[0]),rels=xml(r[1]),sst=r[2]?tags(xml(r[2]),"si").map(txt):[],shs=tags(wb,"sheet");
       /* cell look (indent, bold) helps the plan importer find the outline of a plan; kept off the row keys */
       var XF=[];try{if(r[3]){var stx=xml(r[3]),fb=tags(tags(stx,"fonts")[0]||stx,"font").map(function(f){return tags(f,"b").length>0}),cx=tags(stx,"cellXfs")[0];
-        var fl=tags(tags(stx,"fills")[0]||stx,"fill").map(function(f){var p=tags(f,"patternFill")[0],t=p&&p.getAttribute("patternType"),fg=p&&tags(p,"fgColor")[0],rgb=fg&&(fg.getAttribute("rgb")||"");return !!(t&&t!=="none"&&!/^(FF)?FFFFFF$/i.test(rgb))});
-        if(cx)tags(cx,"xf").forEach(function(x){var al=tags(x,"alignment")[0];XF.push({i:al?+(al.getAttribute("indent")||0):0,b:!!fb[+(x.getAttribute("fontId")||0)],fill:!!fl[+(x.getAttribute("fillId")||0)]})})}}catch(e){XF=[]}
+        var fl=tags(tags(stx,"fills")[0]||stx,"fill").map(function(f){var p=tags(f,"patternFill")[0],t=p&&p.getAttribute("patternType"),fg=p&&tags(p,"fgColor")[0],rgb=fg&&(fg.getAttribute("rgb")||"");return t&&t!=="none"&&!/^(FF)?FFFFFF$/i.test(rgb)?(rgb||(fg&&("t"+(fg.getAttribute("theme")||"")+"/"+(fg.getAttribute("tint")||"")))||t):false});
+        if(cx)tags(cx,"xf").forEach(function(x){var al=tags(x,"alignment")[0];XF.push({i:al?+(al.getAttribute("indent")||0):0,b:!!fb[+(x.getAttribute("fontId")||0)],fill:fl[+(x.getAttribute("fillId")||0)]||false})})}}catch(e){XF=[]}
       return Promise.all(shs.map(function(sh){
         var rid=sh.getAttribute("r:id")||sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
         var rel=tags(rels,"Relationship").filter(function(x){return x.getAttribute("Id")===rid})[0];if(!rel)return {name:sh.getAttribute("name"),rows:{}};

@@ -37,7 +37,7 @@ function fieldOf(h){h=norm(h);if(!h||h.length>40)return null;
   if(/(^|\W)(start|begin|开始|بداية)/.test(h))return "start";if(/(finish|end\b|due|deadline|完成|结束|截止|نهاية|انتهاء)/.test(h))return "end";
   if(/^(planned |plan |target )?date\b|日期$/.test(h))return "end";
   if(/(task|activity|description|deliverable|任务|事项|مهمة)/.test(h))return "name";return null}
-var ACTUAL=/actual|实际|فعلي/i;
+var ACTUAL=/actual|实际|فعلي/i,GEN=/^(date|日期|التاريخ)$/;
 
 /* ---------- values ---------- */
 var MONS={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12,dece:12,"déce":12,janv:1,"févr":2,fevr:2,mars:3,avr:4,mai:5,juin:6,juil:7,"août":8,aout:8,"déc":12};
@@ -74,13 +74,13 @@ function prep(rows){if(rows.$prep)return rows;var hc=rows.$hc||{},R=Object.keys(
   if(Object.keys(hc).length)R.forEach(function(r){var c=rows[r];Object.keys(c).forEach(function(k){if(hc[k])delete c[k]})});
   (rows.$m||[]).forEach(function(m){if(m.r2<=m.r1)return;var v=rows[m.r1]&&rows[m.r1][m.c1];if(v==null||v==="")return;for(var r=m.r1+1;r<=m.r2;r++){rows[r]=rows[r]||{};if(rows[r][m.c1]==null)rows[r][m.c1]=v}});
   try{Object.defineProperty(rows,"$prep",{value:true,enumerable:false})}catch(e){}return rows}
-var FOOT=/^(sub-?totals?|totals?|grand total|legend|key|notes?|approved( by)?|prepared( by)?|checked( by)?|reviewed( by)?|signatures?|sign(ed)?|rev(ision)?\.?|الإجمالي|الاجمالي|المجموع|合计|总计|小计|图例|批准|编制|审核|签字|备注)\b[\s:：]*/i;
+var FOOT=/^(sub-?totals?|totals?|grand total|legend|key|approved by|prepared by|checked by|reviewed by|signatures?|signed|signature and date|rev(ision)?\.?|الإجمالي|الاجمالي|المجموع|合计|总计|小计|图例|批准|批准人|编制|编制人|审核人|签字|签名)(\s*[:：].*)?$/i;
 function rowsOf(rows){return Object.keys(rows).map(Number).sort(function(a,b){return a-b})}
 function findHeader(rows){
   var R=rowsOf(rows),best=null;
   for(var i=0;i<Math.min(R.length,40);i++){var r=R[i],cells=rows[r],map={},score=0,used={};
     Object.keys(cells).forEach(function(c){var v=cells[c];if(typeof v!=="string")return;var f=fieldOf(v);if(!f)return;
-      if(map[f]!=null){if((f==="start"||f==="end")&&ACTUAL.test(String(cells[map[f]]))&&!ACTUAL.test(v)){map[f]=+c}return}
+      if(map[f]!=null){if((f==="start"||f==="end")&&ACTUAL.test(String(cells[map[f]]))&&!ACTUAL.test(v)){map[f]=+c}else if(f==="end"&&GEN.test(norm(cells[map[f]]))&&!GEN.test(norm(v))){map[f]=+c}return}
       if((f==="start"||f==="end")&&ACTUAL.test(v)){map["a"+f]=+c;return}
       map[f]=+c;score++});
     /* a "name" column is needed; take the widest text column if the header did not say which one */
@@ -123,13 +123,15 @@ function readTable(name,rows,h,warn,force){
   var ord=force||(ordS!=="?"?ordS:ordE!=="?"?ordE:"dmy"),w0=warn.length;
   if(!force&&ordS==="?"&&ordE==="?"&&R.some(function(r){var v=rows[r][M.start];return typeof v==="string"&&/^\D*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}/.test(v)}))warn.push(name+": dates like 03/04/2026 were read day first (3 April). Check them in the preview.");
   var pv=R.filter(function(r){return r>h.row&&typeof rows[r][M.pct]==="number"}).map(function(r){return rows[r][M.pct]}),frac=pv.length>0&&pv.every(function(v){return v>=0&&v<=1});
-  var blank=0;
+  var blank=0,foot=0;
   R.forEach(function(r){if(r<=h.row)return;var c=rows[r],g=function(k){var x=M[k];return x==null||c[x]==null?"":c[x]};
     var nm=str(g("name")).replace(/^\s+/,"");var lead=(String(g("name")).match(/^\s*/)||[""])[0].length;
     var it=str(g("item")).trim();if(!nm&&it)nm=it;
     if(!nm){if(Object.keys(c).length===0)return;blank++;if(blank>30)return;return}blank=0;
-    if(FOOT.test(nm)||/^[◆◇●○■□▲△★☆►▶•✓✔]\s*[=:]/.test(nm)||/[=:]\s*(milestone|critical|baseline|actual)/i.test(nm)||nm===str(rows[h.row][M.name]).trim())return;
-    if(Object.keys(c).some(function(k){return typeof c[k]==="string"&&/^(approved|prepared|checked|reviewed|signed) by\s*:?$/i.test(c[k].trim())}))return;
+    if(nm===str(rows[h.row][M.name]).trim())return;
+    /* footer lines (Total, legend, Approved by …) are left out, but only when they carry no dates */
+    var noDate=toDay(g("start"),ord)==null&&toDay(g("end"),ord)==null;
+    if(noDate&&(FOOT.test(nm.trim())||/^[◆◇●○■□▲△★☆►▶•✓✔]\s*[=:]/.test(nm)||/[=:]\s*(milestone|critical|baseline|actual)\b/i.test(nm)||Object.keys(c).some(function(k){return typeof c[k]==="string"&&/^(approved|prepared|checked|reviewed|signed) by\s*:?$/i.test(c[k].trim())}))){foot++;return}
     var s=toDay(g("start"),ord),e=toDay(g("end"),ord),du=toDur(g("dur")),pc=frac&&typeof g("pct")==="number"?Math.round(g("pct")*100):toPct(g("pct"));
     if(s==null&&M.astart!=null)s=toDay(c[M.astart],ord);if(e==null&&M.aend!=null)e=toDay(c[M.aend],ord);
     var bad=[];if(g("start")!==""&&s==null)bad.push("start");if(g("end")!==""&&e==null)bad.push("finish");
@@ -144,6 +146,7 @@ function readTable(name,rows,h,warn,force){
     if(M.wbs!=null&&!w)nm=nm.replace(/^[A-Z0-9_\-]+(\.[A-Z0-9_\-]+)+\s+/,"");
     out.push({row:r,name:nm.trim(),wbs:w,lv:lv,indent:f?f.i:0,bold:f?f.b:false,lead:lead,s:s,e:e,dur:du,pct:pc,status:toStatus(g("status"),pc),
       bad:bad.length>0,noid:M.wbs!=null&&!w,size:str(g("size")).trim(),owner:str(g("owner")).trim(),phase:str(g("phase")).trim(),project:str(g("project")).trim(),item:it,notes:str(g("notes")).trim(),cost:g("cost"),pred:str(g("pred")).trim(),type:str(g("type")).trim().toLowerCase()})});
+  if(foot)warn.push(name+": "+foot+" footer row"+(foot>1?"s":"")+" (total, legend, approval) left out.");
   /* a plain running number (1, 2, 3 …) is not an outline */
   if(M.level==null&&out.length>3&&out.every(function(t){return t.lv==null||t.lv===1})&&out.some(function(t){return t.lv===1})){var seq=out.filter(function(t){return /^\d+$/.test(t.wbs)}).map(function(t){return +t.wbs}),inc=seq.every(function(v,i){return i===0||v===seq[i-1]+1});if(inc)out.forEach(function(t){t.lv=null})}
   /* the same dates read the other way round (02/03 as 3 February) give fewer finish-before-start rows: use that */
@@ -155,8 +158,13 @@ function readTable(name,rows,h,warn,force){
   outline(out);return out}
 function readGrid(name,rows,g,warn){
   var R=rowsOf(rows),out=[];
-  var fm=rows.$f||{};
-  R.forEach(function(r){if(r<=g.row)return;var c=rows[r],nm=str(c[g.name]).trim();if(!nm||FOOT.test(nm))return;var on=g.dates.filter(function(d){var v=c[d.c];return (v!=null&&String(v).trim()!==""&&String(v).trim()!=="0")||(fm[r]&&fm[r][d.c]&&fm[r][d.c].fill)});
+  var fm=rows.$f||{},txt=function(c,d){var v=c[d.c];return v!=null&&String(v).trim()!==""&&String(v).trim()!=="0"},data=R.filter(function(r){return r>g.row&&str(rows[r][g.name]).trim()});
+  var useFill=!data.some(function(r){return g.dates.some(function(d){return txt(rows[r],d)})}),col=function(r,c){return fm[r]&&fm[r][c]&&fm[r][c].fill||""};
+  /* shading colours (weekend columns, zebra rows) are not marks: a colour on most rows of a column, or on the task name itself */
+  var shade={};if(useFill){data.forEach(function(r){var z=col(r,g.name);if(z)shade[z]=1});g.dates.forEach(function(d){var cnt={};data.forEach(function(r){var k=col(r,d.c);if(k)cnt[k]=(cnt[k]||0)+1});Object.keys(cnt).forEach(function(k){if(data.length>=4&&cnt[k]>=data.length*0.6)shade[k]=1})})}
+  var fl=function(r,c){var k=col(r,c);return !!k&&!shade[k]},shadedCol={};
+  R.forEach(function(r){if(r<=g.row)return;var c=rows[r],nm=str(c[g.name]).trim();if(!nm||(FOOT.test(nm)&&!g.dates.some(function(d){return txt(c,d)})))return;var zebra=false;
+    var on=g.dates.filter(function(d){return txt(c,d)||(useFill&&!zebra&&!shadedCol[d.c]&&fl(r,d.c))});
     var s=on.length?on[0].d:null,e=on.length?on[on.length-1].d+on[on.length-1].w-1:null,lead=(String(c[g.name]).match(/^\s*/)||[""])[0].length,f=rows.$f&&rows.$f[r]&&rows.$f[r][g.name];
     var o=function(k){var x=g.oth[k];return x==null||c[x]==null?"":String(c[x]).trim()};
     out.push({row:r,name:nm,wbs:"",lv:null,indent:f?f.i:0,bold:f?f.b:false,lead:lead,s:s,e:e,dur:null,pct:toPct(o("pct")),status:toStatus(o("status"),toPct(o("pct"))),owner:o("owner"),phase:o("phase"),project:o("project"),item:o("item"),notes:o("notes"),cost:"",pred:"",type:""})});

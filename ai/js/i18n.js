@@ -76,7 +76,8 @@ function userSet(){var now=Date.now();if(US&&UDB===PR.db&&now-UST<1500)return US
   try{go(db.projects,0);go(db.assets,0)}catch(e){}return US}
 var CTX={"Open":"未关闭"};
 I.keep=new Set();
-function typed(el,v){var x=normS(v);return I.keep.has(x)||(!!PR.db&&userSet().has(x))}
+var CHROME=".top,.ribbon,thead,th,.mf,#stageCtl,#viewCtl,#regCtl,.help,summary,legend,.rvh";
+function typed(el,v){if(el&&el.closest&&el.closest(CHROME))return false;var x=normS(v);return I.keep.has(x)||(!!PR.db&&userSet().has(x))}
 /* the sample projects are made in Chinese, so they read and search like data a Chinese user typed */
 function zhData(o,k){if(o==null)return o;if(typeof o==="string")return k&&!EN[k]&&/[A-Za-z]/.test(o)?tr(o):o;if(Array.isArray(o))return o.map(function(x){return zhData(x,k)});
   if(typeof o==="object"){Object.keys(o).forEach(function(kk){if(!EN[kk])o[kk]=zhData(o[kk],kk)});return o}return o}
