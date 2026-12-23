@@ -93,7 +93,7 @@ X.write=function(db){
     var off=g==="actions"?0:3,dv=[];d.cols.forEach(function(c,j){var col=colL(g==="actions"?[2,3,4,5][j]:off+j);if(c.t==="date")dv.push({sqref:col+"2:"+col+"3000",date:1});if(c.t==="status")dv.push({sqref:col+"2:"+col+"3000",list:d.statuses.join(",")});if(c.t==="list"&&c.opts.join(",").length<250)dv.push({sqref:col+"2:"+col+"3000",list:c.opts.join(",")})});
     return {name:d.sheet,rows:rows,widths:(g==="actions"?[26,28,48,18,13,14,18]:[26,26,18].concat(d.cols.map(function(c){return c.w||14}))).concat([30,12]),dv:dv}});
   var logRows=[hdrRow(["When","Who","Project","What","ID"])];(db.log||[]).slice(-500).forEach(function(e){logRows.push([V(new Date(e.at).toISOString().replace("T"," ").slice(0,16)),V(e.by),V(e.proj),V(e.what),e.id])});
-  var DN=PR.DOW,seRows=[hdrRow(["Setting","Value","Extra 1","Extra 2","Extra 3"]),["formatVersion",PR.FORMAT],["itemLabel",set.itemLabel],["currency",set.currency],["style",set.style],["autosaveSec",set.autosaveSec],
+  var DN=PR.DOW_EN,seRows=[hdrRow(["Setting","Value","Extra 1","Extra 2","Extra 3"]),["formatVersion",PR.FORMAT],["itemLabel",set.itemLabel],["currency",set.currency],["style",set.style],["autosaveSec",set.autosaveSec],
     ["weekend",(set.weekend||[]).map(function(d){return DN[d]}).join(", ")],["durationUnit",set.durUnit==="cal"?"calendar days":"working days"],["autoLink",set.autoLink?"Yes":"No"],["remindDays",set.remindDays]];
   (set.holidays||[]).forEach(function(h){seRows.push(["holiday",PR.iso(h.d),V(h.name)])});seRows.push(["siteWarn",set.siteWarn]);
   (set.siteViews||[]).forEach(function(v){seRows.push(["siteView",v.name,JSON.stringify({id:v.id,blds:v.blds,lines:v.lines,projs:v.projs,months:v.months,flip:v.flip,newm:v.newm})])});
@@ -120,7 +120,7 @@ X.write=function(db){
   trows[2]=kl.map(function(x){return {v:x,s:S.kpiL}});trows[3]=kf.map(function(f,i){return {f:f,v:kv[i],s:S.kpiV}});
   var mrow=[null,null,null,null,null,null,null,null],hrow=hdrRow(["Project","Item","Phase","Start","End","Status","Stage","Critical"]);
   for(var w=0;w<weeks;w++){var c=colL(wc0+w),pc=colL(wc0+w-1),wd=w0+w*7;
-    mrow.push({f:w===0?'TEXT('+c+'6,"mmm yy")':'IF(MONTH('+c+'6)<>MONTH('+pc+'6),TEXT('+c+'6,"mmm yy"),"")',v:(w===0||PR.dt(wd).getUTCMonth()!==PR.dt(wd-7).getUTCMonth())?PR.MON[PR.dt(wd).getUTCMonth()]+" "+String(PR.dt(wd).getUTCFullYear()).slice(2):"",s:S.mon});
+    mrow.push({f:w===0?'TEXT('+c+'6,"mmm yy")':'IF(MONTH('+c+'6)<>MONTH('+pc+'6),TEXT('+c+'6,"mmm yy"),"")',v:(w===0||PR.dt(wd).getUTCMonth()!==PR.dt(wd-7).getUTCMonth())?PR.MON_EN[PR.dt(wd).getUTCMonth()]+" "+String(PR.dt(wd).getUTCFullYear()).slice(2):"",s:S.mon});
     hrow.push(w===0?{v:serial(w0),s:S.wk}:{f:pc+'6+7',v:serial(wd),s:S.wk})}
   trows[4]=mrow;trows[5]=hrow;
   var tcols=["A","B","C","D","E","F","O","P"],tcell=function(k,j,v,st){var f='IF(Tasks!$C'+k+'="","",IF(Tasks!'+tcols[j]+k+'="","",Tasks!'+tcols[j]+k+'))';return {f:f,v:v==null||v===""?"":v,s:st}};
@@ -149,7 +149,7 @@ X.write=function(db){
     var col=c0;SM.order.forEach(function(b){var B=SM.bld[b],n=0;B.lorder.forEach(function(l){var k=B.lines[l].length;lRow[col+n]={v:l||"-",s:S.kpiL};if(k>1)mg.push(colL(col+n)+"4:"+colL(col+n+k-1)+"4");n+=k});bRow[col]={v:b,s:S.hdr};if(n>1)mg.push(colL(col)+"3:"+colL(col+n-1)+"3");col+=n});
     SM.cols.forEach(function(c,j){nRow[c0+j]={v:c.name,s:S.hdr}});SM.order.forEach(function(b,j){nRow[c0+nc+j]={v:b+" running",s:S.hdr}});
     sr[2]=bRow;sr[3]=lRow;sr[4]=nRow;
-    SM.weeks.forEach(function(w,i){var r=[w.first?{v:PR.MON[w.m]+" "+w.y,s:S.kpiL}:null,{v:"W"+w.w,s:S.tgrid},{v:serial(w.a),s:S.dgrid},{v:serial(w.b),s:S.dgrid}];
+    SM.weeks.forEach(function(w,i){var r=[w.first?{v:PR.MON_EN[w.m]+" "+w.y,s:S.kpiL}:null,{v:"W"+w.w,s:S.tgrid},{v:serial(w.a),s:S.dgrid},{v:serial(w.b),s:S.dgrid}];
       SM.cols.forEach(function(c,j){var x=SM.grid[i][j];r.push({v:x==="x"?"X":x==="w"||x==="nw"?"W":x==="r"?"R":x==="n"?"-":x==="o"?"Out":"",s:S.grid})});SM.order.forEach(function(b){var q=SM.run[i][b];r.push({v:q.n+" / "+q.t,s:S.tgrid})});sr.push(r);if(w.first&&i+3<SM.weeks.length)mg.push("A"+(sr.length)+":A"+(sr.length+3))});
     var last=sr.length,rg2="E6:"+colL(c0+nc-1)+last,dx2=dxIdx;
     sheets.push({name:"Site availability",x:sheetXml({rows:sr,cols:[12,7,10,10].concat(SM.cols.map(function(){return 13})).concat(SM.order.map(function(){return 12})),freeze:[5,4],hideGrid:true,tab:"D9534F",heights:{1:26,5:44},merges:mg,
@@ -204,15 +204,22 @@ X.read=function(buf){
       var wb=xml(r[0]),rels=xml(r[1]),sst=r[2]?tags(xml(r[2]),"si").map(txt):[],shs=tags(wb,"sheet");
       /* cell look (indent, bold) helps the plan importer find the outline of a plan; kept off the row keys */
       var XF=[];try{if(r[3]){var stx=xml(r[3]),fb=tags(tags(stx,"fonts")[0]||stx,"font").map(function(f){return tags(f,"b").length>0}),cx=tags(stx,"cellXfs")[0];
-        if(cx)tags(cx,"xf").forEach(function(x){var al=tags(x,"alignment")[0];XF.push({i:al?+(al.getAttribute("indent")||0):0,b:!!fb[+(x.getAttribute("fontId")||0)]})})}}catch(e){XF=[]}
+        var fl=tags(tags(stx,"fills")[0]||stx,"fill").map(function(f){var p=tags(f,"patternFill")[0],t=p&&p.getAttribute("patternType"),fg=p&&tags(p,"fgColor")[0],rgb=fg&&(fg.getAttribute("rgb")||"");return !!(t&&t!=="none"&&!/^(FF)?FFFFFF$/i.test(rgb))});
+        if(cx)tags(cx,"xf").forEach(function(x){var al=tags(x,"alignment")[0];XF.push({i:al?+(al.getAttribute("indent")||0):0,b:!!fb[+(x.getAttribute("fontId")||0)],fill:!!fl[+(x.getAttribute("fillId")||0)]})})}}catch(e){XF=[]}
       return Promise.all(shs.map(function(sh){
         var rid=sh.getAttribute("r:id")||sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
         var rel=tags(rels,"Relationship").filter(function(x){return x.getAttribute("Id")===rid})[0];if(!rel)return {name:sh.getAttribute("name"),rows:{}};
         var target=rel.getAttribute("Target");target=target.charAt(0)==="/"?target.slice(1):"xl/"+target;
-        return get(target).then(function(sx){var rows={},fm={};Object.defineProperty(rows,"$f",{value:fm,enumerable:false});
-          tags(xml(sx),"c").forEach(function(c){var ref=c.getAttribute("r"),t=c.getAttribute("t"),v=tags(c,"v")[0],val="",si=c.getAttribute("s");
+        return get(target).then(function(sx){var rows={},fm={},sd=xml(sx),hc={},mg=[];Object.defineProperty(rows,"$f",{value:fm,enumerable:false});
+          /* hidden sheets and columns, merged cells and filled cells help the plan importer; kept off the row keys */
+          var st=sh.getAttribute("state");Object.defineProperty(rows,"$hidden",{value:st==="hidden"||st==="veryHidden",enumerable:false});
+          tags(sd,"col").forEach(function(c){if(c.getAttribute("hidden")==="1"||c.getAttribute("hidden")==="true")for(var k=+c.getAttribute("min");k<=+c.getAttribute("max")&&k<16384;k++)hc[k-1]=1});
+          tags(sd,"mergeCell").forEach(function(m){var p=(m.getAttribute("ref")||"").split(":");if(p.length===2)mg.push({r1:+/\d+$/.exec(p[0])[0],c1:colIdx(p[0]),r2:+/\d+$/.exec(p[1])[0],c2:colIdx(p[1])})});
+          Object.defineProperty(rows,"$hc",{value:hc,enumerable:false});Object.defineProperty(rows,"$m",{value:mg,enumerable:false});
+          tags(sd,"c").forEach(function(c){var ref=c.getAttribute("r"),t=c.getAttribute("t"),v=tags(c,"v")[0],val="",si=c.getAttribute("s");
             if(t==="s")val=v?sst[+v.textContent]:"";else if(t==="inlineStr")val=txt(c);else if(t==="str"||t==="e")val=v?v.textContent:"";else if(t==="b")val=v?(v.textContent==="1"?"TRUE":"FALSE"):"";else val=v&&v.textContent!==""?Number(v.textContent):"";
-            if(val==="")return;var rr=+/\d+$/.exec(ref)[0],cc=colIdx(ref);(rows[rr]=rows[rr]||{})[cc]=val;var xf=si!=null&&XF[+si];if(xf&&(xf.i||xf.b))(fm[rr]=fm[rr]||{})[cc]=xf});
+            var rr=+/\d+$/.exec(ref)[0],cc=colIdx(ref),xf=si!=null&&XF[+si];if(xf&&(xf.i||xf.b||xf.fill))(fm[rr]=fm[rr]||{})[cc]=xf;
+            if(val==="")return;(rows[rr]=rows[rr]||{})[cc]=val});
           return {name:sh.getAttribute("name"),rows:rows}})})).then(function(list){var out={};list.forEach(function(s){try{Object.defineProperty(s.rows,"$name",{value:s.name,enumerable:false})}catch(e){}out[(s.name||"").trim().toLowerCase()]=s.rows});return out})})})};
 
 /* a sheet laid out as a table: find the header row, return records keyed by lower-case header */
@@ -227,8 +234,10 @@ function table(rows){
 var yes=function(v){return /^(y|yes|true|1)$/i.test(String(v).trim())};
 var str=function(v){return v==null?"":String(v).trim()};
 
+/* a master file saved by this app: Projects and Tasks sheets plus its Settings (or Phases / Timeline) sheet; a plan that only happens to have sheets named Projects and Tasks is not one */
+X.isMaster=function(sh){if(!sh||!sh.projects||!sh.tasks)return false;if(sh.settings||sh.phases||sh.timeline)return true;var r=sh.projects[1]||sh.projects[Object.keys(sh.projects)[0]]||{},h=Object.keys(r).map(function(k){return String(r[k]).toLowerCase()});return h.indexOf("rag")>=0||h.indexOf("rag comment")>=0};
 X.fromSheets=function(sh){
-  if(sh.projects&&sh.tasks)return fromMaster(sh);
+  if(X.isMaster(sh))return fromMaster(sh);
   if(sh.plan)return fromLegacy(sh.plan);
   throw new Error('This Excel file is not a Project Roadmap file. It needs the sheets Projects and Tasks (saved by this app) or a tab named "Plan" (the older template).')};
 

@@ -1,0 +1,22 @@
+{
+ "Review ({0})": "审核（{0}）",
+ "Review again": "重新审核",
+ "Read again": "重新读取",
+ "Read the file again (for example after turning the AI reader on)": "重新读取该文件（例如开启 AI 读取后）",
+ "Removes it from this list only. The file stays in the folder.": "仅从此列表中移除，文件仍保留在文件夹中。",
+ "No changes recorded yet.": "暂无更改记录。",
+ "Recent changes": "最近更改",
+ "Someone": "某人",
+ "Plan A": null,
+ "{0} late phase{1}": "{0} 个阶段延期",
+ "{0} open high issue{1}": "{0} 个高级别问题未关闭",
+ "{0} overdue item{1} (actions, documents, CCs, reviews)": "{0} 项逾期（行动项、文档、变更控制、评审）",
+ "{0} open high risk{1}": "{0} 项高风险未关闭",
+ "{0} gate warning{1} (documents, CC or links)": "{0} 个关口警告（文档、变更控制或链接）",
+ "{0} day{1} late": "逾期 {0} 天",
+ "{0} overdue item{1} in Project Roadmap": "项目路线图中有 {0} 项逾期事项",
+ "{0} project{1} and {2} {3}s in one master file": "{0} 个项目、{2} 个{3}，统一保存在一个主文件中",
+ "Automatic check: {0}": "自动检查：{0}",
+ "Set by the project lead": "由项目负责人设定",
+ "Set by the project lead on {0}": "由项目负责人于 {0} 设定"
+}

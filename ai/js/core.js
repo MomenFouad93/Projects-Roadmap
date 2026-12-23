@@ -12,8 +12,9 @@ PR.num=function(v){return typeof v==="number"&&!isNaN(v)};
 var num=PR.num;
 
 /* ---------- dates: every date in the model is a whole day number (days since 1970-01-01, UTC) ---------- */
+PR.fmtEn=function(n){if(!num(n))return "";var x=dt(n);return x.getUTCDate()+" "+PR.MON_EN[x.getUTCMonth()]+" "+x.getUTCFullYear()};
 PR.my=function(mo,y){return PR.lang==="zh"?y+"年"+MON[mo]:MON[mo]+" "+y};
-var MON=PR.MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],DOW=PR.DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+var MON=PR.MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],DOW=PR.DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];PR.MON_EN=MON.slice();PR.DOW_EN=DOW.slice();
 var dt=PR.dt=function(n){return new Date(n*864e5)};
 PR.fmt=function(n){if(!num(n))return "";var x=dt(n);return x.getUTCDate()+" "+MON[x.getUTCMonth()]};
 PR.fmtY=function(n){if(!num(n))return "";return PR.fmt(n)+" "+dt(n).getUTCFullYear()};

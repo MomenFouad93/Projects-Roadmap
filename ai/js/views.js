@@ -131,10 +131,10 @@ function cells(id,name,du,s,f,pct,res){var w=function(v){return '<span>'+v+'</sp
 function renderTime(P){
   var list=items(P);if(!list.length){$("#main").innerHTML='<div class="gp"><div class="empty" style="padding:18px">'+(P.items.length?"Nothing in this area.":'No '+esc(PR.db.settings.itemLabel.toLowerCase())+'s yet. Press <b>+ Add '+esc(PR.db.settings.itemLabel.toLowerCase())+'</b>.')+'</div></div>';return}
   var rg=rangeOf(P,list),ppd=st.ppd,W=(rg.b-rg.a+6)*ppd+130,X=function(d){return (d-rg.a)*ppd},t1="",t2="",gl="",ms=months(rg);
-  if(ppd>=4){ms.forEach(function(m){var w=(PR.monthEnd(m.d)-m.d)*ppd;t1+='<span style="left:'+X(m.d)+'px;width:'+w+'px">'+MON[m.m]+" "+m.y+'</span>';gl+='<i style="left:'+X(m.d)+'px"></i>'});
+  if(ppd>=4){ms.forEach(function(m){var w=(PR.monthEnd(m.d)-m.d)*ppd;t1+='<span style="left:'+X(m.d)+'px;width:'+w+'px">'+PR.my(m.m,m.y)+'</span>';gl+='<i style="left:'+X(m.d)+'px"></i>'});
     for(var wk=PR.mondayOf(rg.a);wk<rg.b;wk+=7){if(wk<rg.a)continue;t2+='<span style="left:'+X(wk)+'px;width:'+7*ppd+'px">'+(ppd>=8?fmt(wk):dt(wk).getUTCDate())+'</span>'}}
   else{var qs={};ms.forEach(function(m){var q=Math.floor(m.m/3),key=m.y+"Q"+q;if(!qs[key]){qs[key]=1;var qa=PR.dayOf(m.y,q*3,1),qb=PR.dayOf(m.y,q*3+3,1);t1+='<span style="left:'+X(Math.max(qa,rg.a))+'px;width:'+(Math.min(qb,rg.b)-Math.max(qa,rg.a))*ppd+'px">Q'+(q+1)+" "+m.y+'</span>'}
-    t2+='<span style="left:'+X(m.d)+'px;width:'+(PR.monthEnd(m.d)-m.d)*ppd+'px">'+MON[m.m].charAt(0)+'</span>';gl+='<i style="left:'+X(m.d)+'px"></i>'})}
+    t2+='<span style="left:'+X(m.d)+'px;width:'+(PR.monthEnd(m.d)-m.d)*ppd+'px">'+(PR.lang==="zh"?String(m.m+1):MON[m.m].charAt(0))+'</span>';gl+='<i style="left:'+X(m.d)+'px"></i>'})}
   if(ppd>=8){for(var dd=rg.a;dd<rg.b;dd++){if(!PR.cal.isWork(dd))gl+='<b class="we'+(PR.cal.holiday(dd)?" ho":"")+'" style="left:'+X(dd)+'px;width:'+ppd+'px"'+(PR.cal.holiday(dd)?' title="'+esc(PR.cal.holiday(dd))+'"':"")+'></b>'}}
   else (PR.db.settings.holidays||[]).forEach(function(hd){if(hd.d>=rg.a&&hd.d<rg.b)gl+='<b class="we ho" style="left:'+X(hd.d)+'px;width:'+Math.max(2,ppd)+'px" title="'+esc(hd.name||"Holiday")+'"></b>'});
   var tx=X(TODAY+.5),rows="",id=0;

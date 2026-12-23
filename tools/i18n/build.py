@@ -3,7 +3,9 @@ M={}
 for f in sorted(glob.glob("/home/claude/i18n/zh_*.json"))+sorted(glob.glob("/home/claude/i18n/fix_*.json")):
     d=json.load(open(f))
     for k,v in d.items():
-        if v is None or v==k: continue
+        if (v is None or v==k):
+            if "/fix_" in f: M.pop(k,None)
+            continue
         M[k]=v
 ex={};tp=[]
 for k,v in M.items():

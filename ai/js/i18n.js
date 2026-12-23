@@ -25,10 +25,13 @@ var TP=(Z.tpl||[]).map(function(p){var src=normS(p[0]),parts=src.split(/(\{\d+\}
 function sub(v){var x=normS(v);if(!x)return v;var e=EX[x];if(e!=null)return e;if(/^[\d\s.,:%+\-–\/()]*$/.test(x))return v;var t=tpl(x);if(t!=null)return t;t=dates(x);if(t!=null)return t;if(/; |\s[|·]\s/.test(x)){t=tr(x);if(t!==x)return t}return v}
 function tpl(s){var caps=/[A-Z]{2}/.test(s)&&s===s.toUpperCase(),ls=caps?s.toLowerCase():s;for(var i=0;i<TP.length;i++){var T=TP[i];if(T.lit&&ls.indexOf(caps?T.lit.toLowerCase():T.lit)<0)continue;var m=(caps?T.rei:T.re).exec(s);if(!m)continue;
     if(T.len<6&&T.ids.some(function(id,k){var v=m[k+1];return /[a-z]{2,} [a-z]{2,}/i.test(v)&&!/[\u3400-\u9fff]/.test(sub(v))}))continue;
-    var val={};T.ids.forEach(function(id,k){val[id]=sub(m[k+1])});return T.dst.replace(/\{(\d+)\}/g,function(_,d){return val[d]!=null?val[d]:""})}return null}
+    var val={};T.ids.forEach(function(id,k){var v=m[k+1];val[id]=typed(null,v)?v:sub(v)});return T.dst.replace(/\{(\d+)\}/g,function(_,d){return val[d]!=null?val[d]:""})}return null}
 function tr(s){if(s==null)return s;if(typeof s==="string"&&s.indexOf("\n")>0&&/\S\n\s*\S/.test(s))return s.split("\n").map(function(l){return tr(l)}).join("\n");var x=normS(String(s));if(!x)return s;if(cache.has(x))return keepWs(s,cache.get(x));
   var out=EX[x];if(out==null&&/[A-Z]{2}/.test(x)&&x===x.toUpperCase())out=LEX[x.toLowerCase()];if(out==null)out=dates(x);if(out==null){var y=inl(x);out=EX[y];if(out==null)out=tpl(y);if(out==null&&y!==x)out=y}
-  if(out==null){var sp=/\s+[|·]\s+|; /.exec(x);if(sp){var bits=x.split(/(\s+[|·]\s+|; )/),ch=false;bits=bits.map(function(b,i){if(i%2)return b==="; "?"；":b;var o=tr(b);if(o!==b)ch=true;return o});if(ch)out=bits.join("")}}if(out==null)out=x;
+  if(out==null){var sp=/\s+[|·]\s+|; /.exec(x);if(sp){var bits=x.split(/(\s+[|·]\s+|; )/),ch=false;bits=bits.map(function(b,i){if(i%2)return b==="; "?"；":b;var o=tr(b);if(o!==b)ch=true;return o});if(ch)out=bits.join("")}}if(out==null&&/[.!?。] +[A-Z"“(]/.test(x)){var ss=x.split(/(?<=[.!?。])\s+(?=[A-Z"“(])/);if(ss.length>1){var ch2=false,o3=[],i0=0;
+    while(i0<ss.length){var got=false;for(var j0=ss.length;j0>i0;j0--){if(i0===0&&j0===ss.length)continue;var cand=ss.slice(i0,j0).join(" "),o=tr(cand);if(o!==cand){o3.push(o);ch2=true;i0=j0;got=true;break}}if(!got){o3.push(ss[i0]);i0++}}
+    if(ch2)out=o3.join(" ").replace(/([。！？]) /g,"$1")}}
+  if(out==null)out=x;
   if(cache.size>20000)cache.clear();cache.set(x,out);return keepWs(s,out)}
 function keepWs(orig,out){if(out===normS(orig))return orig;var a=/^\s*/.exec(orig)[0],b=/\s*$/.exec(orig)[0];return (a?" ":"")+out+(b&&!/[。！？：；，、）]$/.test(out)?" ":"")}
 PR.t=function(s){return tr(s)};
@@ -66,8 +69,22 @@ var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,CODE:1,PRE:1,NOSCRIPT:1};
 var ATTR=["title","placeholder","aria-label","data-tip","alt"];
 var done=new WeakMap();
 function skip(el){for(var e=el;e&&e.nodeType===1;e=e.parentNode){if(SKIP[e.tagName]||e.isContentEditable||(e.hasAttribute&&e.hasAttribute("data-noi18n")))return true}return false}
-function doText(n){var v=n.nodeValue;if(!v||!/[A-Za-z]/.test(v))return;if(done.get(n)===v)return;if(n.parentNode&&skip(n.parentNode))return;var o=tr(v);if(o!==v){n.nodeValue=o}done.set(n,n.nodeValue)}
-function doAttrs(el){if(el.nodeType!==1)return;for(var i=0;i<ATTR.length;i++){var a=ATTR[i],v=el.getAttribute(a);if(v&&/[A-Za-z]/.test(v)){var o=tr(v);if(o!==v)el.setAttribute(a,o)}}
+/* what people typed (project, machine, action names …) is shown as typed, even when it matches a word of the app */
+var US=null,UST=0,UDB=null,EN={status:1,statusText:1,area:1,stage:1,kind:1,type:1,rag:1,size:1,rows:1,unit:1,impact:1,prob:1,sev:1,cat:1,phases:1,settings:1,id:1,item:1,phase:1,by:1,at:1,src:1,ext:1,mime:1,fmt:1,lang:1};
+function userSet(){var now=Date.now();if(US&&UDB===PR.db&&now-UST<1500)return US;US=new Set();UST=now;UDB=PR.db;var db=PR.db;if(!db)return US;
+  var go=function(o,d){if(d>6||o==null)return;if(typeof o==="string"){if(o.length>1&&o.length<160&&/[A-Za-z]/.test(o))US.add(normS(o));return}if(Array.isArray(o)){o.forEach(function(x){go(x,d+1)});return}if(typeof o==="object")Object.keys(o).forEach(function(k){if(!EN[k])go(o[k],d+1)})};
+  try{go(db.projects,0);go(db.assets,0)}catch(e){}return US}
+var CTX={"Open":"未关闭"};
+I.keep=new Set();
+function typed(el,v){var x=normS(v);return I.keep.has(x)||(!!PR.db&&userSet().has(x))}
+/* the sample projects are made in Chinese, so they read and search like data a Chinese user typed */
+function zhData(o,k){if(o==null)return o;if(typeof o==="string")return k&&!EN[k]&&/[A-Za-z]/.test(o)?tr(o):o;if(Array.isArray(o))return o.map(function(x){return zhData(x,k)});
+  if(typeof o==="object"){Object.keys(o).forEach(function(kk){if(!EN[kk])o[kk]=zhData(o[kk],kk)});return o}return o}
+I.zhData=zhData;
+function doText(n){var v=n.nodeValue;if(!v||!/[A-Za-z]/.test(v))return;if(done.get(n)===v)return;var p=n.parentNode;if(p&&skip(p))return;
+  if(p&&p.tagName==="OPTION"&&!p.hasAttribute("value"))p.setAttribute("value",p.value);
+  if(p&&typed(p,v)){done.set(n,v);return}var o=(CTX[normS(v)]&&/^(OPTION|TD|SPAN|B|I)$/.test(p.tagName)&&!(p.closest&&p.closest("button,a,label,.tb,.lnk")))?keepWs(v,CTX[normS(v)]):tr(v);if(o!==v){n.nodeValue=o}done.set(n,n.nodeValue)}
+function doAttrs(el){if(el.nodeType!==1)return;for(var i=0;i<ATTR.length;i++){var a=ATTR[i],v=el.getAttribute(a);if(v&&/[A-Za-z]/.test(v)&&!(a!=="placeholder"&&userSet().has(normS(v)))){var o=tr(v);if(o!==v)el.setAttribute(a,o)}}
   if(el.tagName==="INPUT"&&/^(button|submit|reset)$/i.test(el.type)&&el.value){var o2=tr(el.value);if(o2!==el.value)el.value=o2}
   if(el.tagName==="OPTION"&&el.firstChild==null&&el.label){/* nothing */}}
 function walk(root){if(!root)return;if(root.nodeType===3){doText(root);return}if(root.nodeType!==1&&root.nodeType!==9&&root.nodeType!==11)return;
@@ -83,7 +100,7 @@ var mo=new MutationObserver(function(list){if(busy)return;busy=true;try{
     else if(r.type==="attributes"&&ATTR.indexOf(r.attributeName)>=0){var el=r.target,v=el.getAttribute(r.attributeName);if(v&&/[A-Za-z]/.test(v)&&!(el.tagName!=="TEXTAREA"&&skip(el))&&!el.closest("[data-noi18n]")){var o=tr(v);if(o!==v)el.setAttribute(r.attributeName,o)}}}
   }finally{busy=false}});
 if(window.PptxGenJS&&!window.PptxGenJS.__zh){var Orig=window.PptxGenJS,W=function(){return I.patchPptx(new Orig())};W.prototype=Orig.prototype;W.__zh=1;window.PptxGenJS=W}
-function start(){if(PR.buildHtml&&!PR.buildHtml.__zh){var bh=PR.buildHtml;PR.buildHtml=function(){return I.html(bh.apply(this,arguments))};PR.buildHtml.__zh=1}walk(document.body);document.title=tr(document.title);mo.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTR});
+function start(){if(lang==="zh"&&PR.sample&&!PR.sample.__zh){var sm=PR.sample;PR.sample=function(){return zhData(sm.apply(this,arguments),"")};PR.sample.__zh=1}if(PR.buildHtml&&!PR.buildHtml.__zh){var bh=PR.buildHtml;PR.buildHtml=function(){return I.html(bh.apply(this,arguments))};PR.buildHtml.__zh=1}walk(document.body);document.title=tr(document.title);mo.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTR});
   var tt=document.querySelector("title");if(tt)new MutationObserver(function(){var v=document.title,o=tr(v);if(o!==v)document.title=o}).observe(tt,{childList:true,characterData:true,subtree:true})}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
 

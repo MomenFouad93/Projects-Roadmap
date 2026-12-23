@@ -71,13 +71,13 @@ function afterLoad(r,fromName,fileMode){
   renderBanner();paintPill(ST.status())}
 function openBlob(file){
   if(!/\.xls[xm]$/i.test(file.name)){PR.toast("Pick the master Excel file (.xlsx).","err");return}
-  var rd=new FileReader();rd.onload=function(){PR.xlsx.parse(rd.result).then(function(r){ST.detach();afterLoad(r,file.name)}).catch(function(e){if(/not a Project Roadmap file/.test(e&&e.message||"")&&PR.planImport){PR.planImport.fromBuffer(file.name,rd.result).catch(openError);return}openError(e)})};rd.onerror=function(){PR.toast("Could not read this file.","err")};rd.readAsArrayBuffer(file)}
+  var rd=new FileReader();rd.onload=function(){PR.xlsx.parse(rd.result).then(function(r){ST.detach();afterLoad(r,file.name)}).catch(function(e){if(/not a Project Roadmap file|Phase list/.test(e&&e.message||"")&&PR.planImport){PR.planImport.fromBuffer(file.name,rd.result).catch(openError);return}openError(e)})};rd.onerror=function(){PR.toast("Could not read this file.","err")};rd.readAsArrayBuffer(file)}
 function openError(e){var t=(e&&e.message)||"";PR.toast(t==="NOTXLSX"||/zip|central directory|corrupt|signature/i.test(t)?"This file is not a readable Excel workbook. Open it in Excel, save it as .xlsx, and try again.":(/not a Project Roadmap file/.test(t)?t+" To bring in a plan made in another layout, use Import plan on All projects.":t)||"Could not read this Excel file.","err")}
 async function doOpen(){
   var r0=await doOpen0();if(ST.fh&&!PR.me())PR.askName();return r0}
 async function doOpen0(){
   if(ST.dirty&&PR.db.projects.length&&!(await PR.confirm("You have changes that are not saved to the Excel file. Open another file and discard them?","Discard and open",true)))return;
-  if(ST.fsa){try{var r=await ST.openPicker();afterLoad(r,ST.fileName)}catch(e){if(e&&e.name==="AbortError")return;openError(e)}}
+  if(ST.fsa){ST.lastPicked=null;try{var r=await ST.openPicker();afterLoad(r,ST.fileName)}catch(e){if(e&&e.name==="AbortError")return;var lp=ST.lastPicked;if(lp&&/not a Project Roadmap file|Phase list/.test(e&&e.message||"")&&PR.planImport){lp.arrayBuffer().then(function(b){return PR.planImport.fromBuffer(lp.name,b)}).catch(openError);return}openError(e)}}
   else{var f=$("#file");f.value="";f.click()}}
 async function doSave(pick){
   try{if(ST.fsa&&!PR.me())await PR.askName();ST.lastClash=null;
@@ -182,10 +182,13 @@ document.addEventListener("dragover",function(e){e.preventDefault();document.bod
 document.addEventListener("dragleave",function(e){if(!e.relatedTarget)document.body.classList.remove("drag")});
 function planOrFile(fs){var P=PR.findProject&&PR.findProject(st.projId);
   PR.modal({title:"A project plan",body:'<p>"'+PR.esc(fs[0].name)+'" looks like a project plan. Import its tasks as projects, or keep it as a file'+(P?' in "'+PR.esc(P.name)+'"':'')+'?</p>',buttons:[{label:"Keep as a file",onClick:function(){PR.docs.addFiles(fs)}},{label:"Import plan",kind:"pri",onClick:function(){fs[0].arrayBuffer().then(function(b){return PR.planImport.fromBuffer(fs[0].name,b)}).catch(openError)}}]})}
+/* opening a master file replaces what is open: ask first when there is something to lose */
+PR.openMaster=function(file){var n=PR.db&&PR.db.projects?PR.db.projects.length:0;if(!n){openBlob(file);return}
+  PR.confirm('Open "'+file.name+'"? It replaces the '+n+' project'+(n>1?'s':'')+' open now'+(ST.dirty?', and the changes not yet saved to Excel are lost':'')+'. To add a plan to what is open, use Import plan instead.',"Open it",true).then(function(y){if(y)openBlob(file)})};
 PR.afterLoad=afterLoad;PR.openBlob=openBlob;PR.renderBanner=function(){renderBanner()};
 /* a dropped Roadmap master file is opened; anything else is a document for the open project */
 document.addEventListener("drop",function(e){e.preventDefault();document.body.classList.remove("drag");var fs=[].slice.call(e.dataTransfer&&e.dataTransfer.files||[]);if(!fs.length)return;
-  if(fs.length===1&&/\.xls[xm]$/i.test(fs[0].name)){fs[0].arrayBuffer().then(PR.xlsx.read).then(function(sh){var ok=false;try{ok=!!PR.xlsx.fromSheets(sh)}catch(e){}if(ok)openBlob(fs[0]);else if(PR.planImport&&PR.planImport.isPlan(sh))planOrFile(fs);else PR.docs.addFiles(fs)}).catch(function(){PR.docs.addFiles(fs)});return}
+  if(fs.length===1&&/\.xls[xm]$/i.test(fs[0].name)){fs[0].arrayBuffer().then(PR.xlsx.read).then(function(sh){var ok=false;try{ok=!!PR.xlsx.fromSheets(sh)}catch(e){}if(ok)PR.openMaster(fs[0]);else if(PR.planImport&&PR.planImport.isPlan(sh))planOrFile(fs);else PR.docs.addFiles(fs)}).catch(function(){PR.docs.addFiles(fs)});return}
   PR.docs.addFiles(fs)});
 window.addEventListener("beforeunload",function(e){if(ST.dirty&&!PR._updating){try{ST.saveDraft()}catch(x){}e.preventDefault();e.returnValue="";return ""}});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var old=TODAY;PR.refreshToday();if(old!==TODAY&&PR.db)PR.renderAll()}});
@@ -209,7 +212,7 @@ function helpDialog(){PR.modal({title:"How this works",wide:true,body:'<ul class
 
 /* ---------- start ---------- */
 (async function boot(){
-  PR.db=PR.emptyDb();paintButtons();paintPill(ST.status());$("#undoBtn").disabled=true;$("#redoBtn").disabled=true;
+  PR.db=PR.emptyDb();paintButtons();paintPill(ST.status());PR.resetHistory();
   $("#saveAsBtn").hidden=!ST.fsa;
   var init;try{init=await ST.init()}catch(e){init={}}
   var loaded=false;

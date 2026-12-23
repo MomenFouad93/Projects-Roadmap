@@ -101,7 +101,7 @@ ST.save=async function(opts){
 ST.openPicker=async function(){
   var hs=await window.showOpenFilePicker({types:[{description:"Excel workbook",accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx",".xlsm"]}}],multiple:false});
   return ST.attach(hs[0])};
-ST.attach=async function(h){var f=await h.getFile(),r=await readNow(f);
+ST.attach=async function(h){var f=await h.getFile();ST.lastPicked=f;var r=await readNow(f);
   ST.fh=h;ST.fileName=h.name;mark(f);ST.needPerm=false;ST.conflict=false;ST.oldWriter=false;ST.readOnly=r.fv>PR.FORMAT;ST.writeErr="";ST.kvSet("fh",h);
   ST.BR=Y.flat(r.db);ST.W=ST.BR;saveBases();lastSaver(r.db);return r};
 ST.readHandle=async function(){var f=await ST.fh.getFile(),r=await readNow(f);mark(f);ST.BR=Y.flat(r.db);ST.W=ST.BR;ST.oldWriter=false;ST.readOnly=r.fv>PR.FORMAT;saveBases();lastSaver(r.db);return r};

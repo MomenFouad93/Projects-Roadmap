@@ -484,3 +484,7 @@ html:lang(zh-CN) body{font-family:var(--font)}
 #langBtn{min-width:46px;font-weight:600}
 
 html:lang(zh-CN) .tdl::after{content:"今天"}
+html[lang="zh-CN"] #pBadge.man::after{content:"（手动）"}
+@media (max-width:1240px){.top .tb span.lb{display:none}.top .search{max-width:140px}}
+@media (max-width:480px){#themeBtn,#shareBtn,#scanBtn{display:none}.top #langBtn{padding-left:6px;padding-right:6px}}
+@media (max-width:1400px){.top .crumb{display:none}}
