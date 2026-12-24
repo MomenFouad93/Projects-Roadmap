@@ -7,7 +7,7 @@
 "use strict";
 var PR=window.PR,$=PR.$,$$=PR.$$,esc=PR.esc,num=PR.num,st=PR.st,ST=PR.store;
 var D=PR.docs={ws:null,need:false,busy:false,last:0,fsa:!!window.showDirectoryPicker};
-var EXT=/\.(pdf|xlsx|xlsm|docx|txt|csv|eml|htm|html|md)$/i,MASTER="Project_Roadmap_Master.xlsx";
+var EXT=/\.(pdf|xlsx|xlsm|docx|txt|csv|eml|htm|html|md)$/i,MASTER="Project_Roadmap_Next.xlsx";
 function safe(n){return String(n||"Project").replace(/[<>:"\/\\|?*\x00-\x1f]/g," ").replace(/\s+/g," ").replace(/[. ]+$/,"").trim().slice(0,80)||"Project"}
 async function perm(h,ask){try{var o={mode:"readwrite"},p=await h.queryPermission(o);if(p!=="granted"&&ask)p=await h.requestPermission(o);return p==="granted"}catch(e){return false}}
 function paint(){if(PR.paintScan)PR.paintScan();if(PR.db&&st.view==="files"&&!$(".modal"))PR.renderAll()}
@@ -17,15 +17,17 @@ D.init=async function(){if(!D.fsa)return;var h=await ST.kvGet("ws");if(!h)return
 D.connect=async function(){
   if(!D.fsa){PR.toast("Project folders need Chrome or Edge on a computer. In this browser you can still drop files onto a project.","err");return false}
   var h;try{h=await window.showDirectoryPicker({mode:"readwrite",id:"roadmapws"})}catch(e){if(e&&e.name==="AbortError")return false;PR.toast("Could not open that folder: "+(e&&e.message||e),"err");return false}
-  D.ws=h;D.need=false;await ST.kvSet("ws",h);
+  D.ws=h;D.need=false;D.keepOut=false;await ST.kvSet("ws",h);
   try{if(!ST.fh){var fh=null,f=null;try{fh=await h.getFileHandle(MASTER);f=await fh.getFile()}catch(e){fh=null}
-      if(fh&&f&&f.size>0){if(!PR.db.projects.length||!ST.dirty||await PR.confirm("This folder already holds a master file ("+MASTER+"). Open it and replace what is on screen?","Open it",true)){var r=await ST.attach(fh);PR.afterLoad(r,fh.name)}}
+      if(fh&&f&&f.size>0){if(!PR.db.projects.length||!ST.dirty||await PR.confirm("This folder already holds a master file ("+MASTER+"). Open it and replace what is on screen?","Open it",true)){var r=await ST.attach(fh);PR.afterLoad(r,fh.name)}else{D.keepOut=true;PR.toast("That file was left as it is. Use Save in the File menu to choose where to keep the projects on screen.")}}
       else await D.makeMaster()}}catch(e){PR.toast("The folder is connected, but the master file could not be set up: "+(e&&e.message||e),"err")}
   await D.ensureFolders();var n=await D.scan(true);PR.renderAll();
   PR.toast("Folder connected: "+h.name+". Each project has its own subfolder there."+(n?" Read "+n+" file"+(n>1?"s":"")+".":" Put PDFs or Excel files in a project's folder, then press Refresh."));return true};
 var making=false;
-D.makeMaster=async function(){if(making||ST.fh||!D.ws||!PR.db.projects.length)return;making=true;
-  try{var fh=await D.ws.getFileHandle(MASTER,{create:true}),blob=await PR.xlsx.write(PR.db),w=await fh.createWritable();await w.write(blob);await w.close();await ST.attach(fh);ST.dirty=false;ST.lastSaved=Date.now();ST.emit();if(PR.renderBanner)PR.renderBanner()}catch(e){}making=false};
+D.makeMaster=async function(){if(making||ST.fh||!D.ws||D.keepOut||!PR.db.projects.length)return;making=true;
+  try{var had=null;try{had=await(await D.ws.getFileHandle(MASTER)).getFile()}catch(e){if(!e||e.name!=="NotFoundError"){making=false;return}}
+    if(had&&had.size>0){D.keepOut=true;making=false;if(PR.renderBanner)PR.renderBanner();return}/* never write over a master file that is already there */
+    var fh=await D.ws.getFileHandle(MASTER,{create:true}),blob=await PR.xlsx.write(PR.db),w=await fh.createWritable();await w.write(blob);await w.close();await ST.attach(fh);ST.dirty=false;ST.lastSaved=Date.now();ST.emit();if(PR.renderBanner)PR.renderBanner()}catch(e){}making=false};
 D.ensureFolders=async function(){if(!D.ws||D.need||!PR.db)return;var used={},ch=false;PR.db.projects.forEach(function(P){if(P.folder)used[P.folder.toLowerCase()]=1});
   for(var i=0;i<PR.db.projects.length;i++){var P=PR.db.projects[i];if(!P.folder){var b=safe(P.name),nm=b,k=2;while(used[nm.toLowerCase()])nm=b+" ("+(k++)+")";used[nm.toLowerCase()]=1;P.folder=nm;ch=true}
     try{await D.ws.getDirectoryHandle(P.folder,{create:true})}catch(e){}}
@@ -34,7 +36,7 @@ setInterval(function(){if(D.ws&&!D.need&&PR.db&&PR.db.projects.length&&!$(".moda
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&D.ws&&!D.need&&Date.now()-D.last>30000)D.scan(false)});
 
 async function walk(dir,prefix,depth,out){for await(var ent of dir.entries()){var name=ent[0],h=ent[1];if(/^(~\$|\.)/.test(name))continue;
-    if(h.kind==="directory"){if(depth<3)await walk(h,prefix+name+"/",depth+1,out)}else if(EXT.test(name)&&name!==MASTER&&!/^Project_Roadmap_Master/i.test(name))out.push({path:prefix+name,h:h})}}
+    if(h.kind==="directory"){if(depth<3)await walk(h,prefix+name+"/",depth+1,out)}else if(EXT.test(name)&&name!==MASTER&&!/^Project_Roadmap_(Master|Next)/i.test(name))out.push({path:prefix+name,h:h})}}
 function fid(pid,path){return PR.hid("file|"+pid+"|"+path.toLowerCase())}
 function upsert(pid,id,name,path,sig,res){var P=PR.findProject(pid);if(!P)return null;var r=PR.findRec(P,"files",id);if(!r){r=PR.newRec("files","","");r.id=id;P.files.push(r)}
   r.name=name;r.path=path;r.sig=sig;r.kind=res.kind||"Other";r.docdate=res.docdate==null?null:res.docdate;r.ref=res.ref||"";r.summary=res.summary||"";r.status=res.status;r.by=res.by||"";r.facts=res.factsJson||"";if(res.item&&!r.item)r.item=res.item;return r}

@@ -7,6 +7,7 @@
 .mi:hover,.mi:focus-visible{background:var(--sel)}
 .mi kbd{margin-left:auto;font:500 11.5px var(--font);color:var(--muted)}
 .mi .cnt{margin-left:auto}
+.mnu .mi:not([hidden]){display:flex!important}
 .mnu .mi .lb,.top .mnu .lb{display:inline!important}
 .mi.alert::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--risk);margin-left:2px}
 .mi[data-v][aria-pressed="true"]{font-weight:700;background:var(--surface-3)}
@@ -19,6 +20,7 @@
 :root[data-theme="dark"] .cnt.od,:root[data-theme="dark"] .bell .bd.od,:root[data-theme="dark"] .bnav .bd{color:#20090A}
 /* top bar */
 .top .search{flex:0 1 300px;max-width:none!important;margin-right:4px}
+.top .search{display:block!important;min-width:0}
 .top #q{width:100%}
 .top .grow{flex:1}
 .filebtn{position:relative;border-color:var(--line-2)!important}
@@ -111,10 +113,11 @@
   .phl{list-style:none;margin:0;padding:0}.phl li{display:grid;grid-template-columns:1.3fr 1fr 46px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.phl li:first-child{border-top:0}.phl b{text-align:right;font-variant-numeric:tabular-nums}
   .phl u.late{background:var(--late)}.phl u.ok{background:var(--ok)}
   .gp .c-nm{width:142px}.gp .c-id{display:none!important}.gp .bar{cursor:pointer}
+  body:has(.panel.on) .bnav{display:none}.rail{z-index:50}
   /* registers read as cards */
-  .regt thead{display:none}.regt,.regt tbody{display:block;width:100%}.regt tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:12px;border-bottom:1px solid var(--line)}
-  .regt td{display:block;border:0!important;padding:0!important;min-width:0}.regt td::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);margin-bottom:2px}.regt td:not([data-l])::before{display:none}
-  .regt td.t-text,.regt td.t-notes,.regt td.empty{grid-column:1/-1}.regt td input,.regt td select{width:100%!important;max-width:none!important;min-width:0!important;border:1px solid var(--line)!important;border-radius:8px;min-height:40px;font-size:16px}
+  .regt thead{display:none}.regt,.regt tbody{display:block;width:100%}.regt tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;padding:12px;border-bottom:1px solid var(--line)}
+  .regt td{display:block;border:0!important;padding:0!important;min-width:0!important;width:auto!important}.regt td::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);margin-bottom:2px}.regt td:not([data-l])::before{display:none}
+  .regt td.t-text,.regt td.t-notes,.regt td.empty{grid-column:1/-1}table.grid.acts.regt tr td input,table.grid.acts.regt tr td select{width:100%!important;max-width:none!important;min-width:0!important;border:1px solid var(--line)!important;border-radius:8px;min-height:40px;font-size:16px}
   .regt td.t-num input{width:100%}
   .acth{padding:0}.acth select,.acth input[type=search]{flex:1 1 130px;min-height:40px;font-size:16px}
   #q,.wlm input{font-size:16px}
@@ -126,3 +129,4 @@ html:lang(zh-CN) .tab{letter-spacing:.01em}
 
 .panel:not(.on){box-shadow:none}
 .alist li .k-phase{background:var(--surface-3);color:var(--muted)}.alist li:has(.d.red) .k-phase{background:var(--latebg);color:var(--late)}
+#brFile{display:block;margin-top:6px;max-width:100%;font:inherit}.brr{margin-top:12px;display:flex;gap:8px}

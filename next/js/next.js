@@ -24,10 +24,12 @@ document.addEventListener("click",function(ev){var t=ev.target,b=t.closest&&t.cl
   if(b){var id=b.dataset.mnu,was=open&&open.id===id;N.closeMenu();if(!was){open={id:id,from:b.id};place()}return}
   if(!open)return;var m=t.closest(".mnu");
   if(m&&(t.closest("[data-keep]")||!t.closest("button")))return;
-  N.closeMenu()},true);
+  N.closeMenu();
+  /* on a phone the first tap outside only closes the sheet */
+  if(!m&&N.phone()&&!t.closest(".bnav")){ev.preventDefault();ev.stopImmediatePropagation()}},true);
 document.addEventListener("keydown",function(e){if(!open)return;var m=$("#"+open.id);if(!m)return;
   if(e.key==="Escape"){e.preventDefault();e.stopPropagation();N.closeMenu(true);return}
-  if(e.key!=="ArrowDown"&&e.key!=="ArrowUp"||/^(SELECT|INPUT)$/.test(e.target.tagName))return;var l=$$("button:not([hidden]),select",m),i=l.indexOf(document.activeElement);e.preventDefault();
+  if(e.key!=="ArrowDown"&&e.key!=="ArrowUp"||/^(SELECT|INPUT)$/.test(e.target.tagName))return;var l=$$("button,select",m).filter(function(x){return x.offsetParent!==null||x.getClientRects().length}),i=l.indexOf(document.activeElement);e.preventDefault();
   l[(i+(e.key==="ArrowDown"?1:l.length-1)+(i<0&&e.key==="ArrowUp"?1:0))%l.length].focus()},true);
 addEventListener("resize",function(){if(open)place()});
 document.addEventListener("scroll",function(e){if(open&&open.id!=="fileMenu"&&!N.phone()&&(e.target===document||!e.target.closest||!e.target.closest(".mnu")))place()},true);
@@ -73,7 +75,8 @@ PR.renderRibbon=function(){
   if(disp)h+='<button class="tb" data-mnu="dispMenu" aria-haspopup="true" aria-expanded="false">'+PR.icon("layers",16)+'<span>Display</span>'+(off?'<i class="cnt" title="Something is hidden">'+off+'</i>':"")+CAR+'</button><div class="mnu" id="dispMenu" hidden>'+disp+'</div>';
   if(!(ph&&st.view==="gantt")){h+='<button class="tb" data-mnu="projMenu" aria-haspopup="true" aria-expanded="false"><span>Project</span>'+CAR+'</button><div class="mnu" id="projMenu" hidden><button class="mi" id="editPhases">Phases</button><button class="mi" id="editProj">Project info</button><button class="mi" id="ragBtn">Project status</button><hr><button class="mi" id="presentBtn">Present</button></div>';
   if(!PR.isReg(st.view))h+='<button class="tb pri" id="addItem">+ Add '+esc(PR.L(P).toLowerCase())+'</button>'}h+='</div>';
-  r.innerHTML=h;if(open&&open.id!=="fileMenu")place()};
+  var ae=document.activeElement,fk=ae&&ae.closest&&ae.closest(".ribbon .mnu")?(ae.id?"#"+ae.id:ae.dataset.s?'[data-s="'+ae.dataset.s+'"]':""):"";
+  r.innerHTML=h;if(open&&open.id!=="fileMenu")place();if(fk){var fe=$(fk);if(fe)fe.focus({preventScroll:true})}};
 
 /* ---------- lists behind a number ---------- */
 function phaseItem(P,m,k,d,sub){var p=m.ph[k];return {key:"ph:"+m.id+":"+k,kind:"phase",P:P,title:(P.rows==="task"?m.name:m.name+" · "+P.phases[k].name),sub:sub||"",d:d,over:d<TODAY,owner:[p.exec,p.co].filter(Boolean).join(", "),nav:{proj:P.id,m:m.id,p:k}}}
@@ -82,7 +85,7 @@ function byDate(a,b){return (a.d==null?9e9:a.d)-(b.d==null?9e9:b.d)}
 N.lists=function(only){var due=PR.dueItems({days:0}).filter(function(x){return x.over&&(!only||x.P===only)}),a=PR.monthStart(TODAY),b=PR.monthEnd(TODAY)-1,month=[];
   eachPhase(function(P,m,k,p){if(p.e>=a&&p.e<=b&&!PR.isLate(p))month.push(phaseItem(P,m,k,p.e,"finishes"))},only);month.sort(byDate);
   return {late:due.filter(function(x){return x.kind==="phase"}),month:month,over:due.filter(function(x){return x.kind!=="phase"})}};
-function ul(l,max,hideP){if(!l.length)return "";max=max||999;return '<ul class="alist">'+l.slice(0,max).map(function(x){return PR.dueLi(hideP?Object.assign({},x,{P:{name:""}}):x)}).join("")+'</ul>'+(l.length>max?'<p class="sub">And '+(l.length-max)+' more.</p>':"")}
+function ul(l,max,hideP){if(!l.length)return "";max=max||999;return '<ul class="alist">'+l.slice(0,max).map(function(x){return PR.dueLi(hideP?Object.assign({},x,{P:{name:""}}):x)}).join("")+'</ul>'+(l.length>max?'<button class="tb" data-seeall="1">See all '+l.length+'</button>':"")}
 N.listDialog=function(title,l){var md=PR.modal({title:title,wide:true,noFocus:true,body:l.length?ul(l):'<p class="empty">Nothing here.</p>',buttons:[{label:"Close",kind:"pri"}]});
   function go(e){var li=e.target.closest("[data-nav]");if(li){md.close();PR.go(JSON.parse(li.dataset.nav))}}md.body.addEventListener("click",go);md.body.addEventListener("keydown",function(e){if(e.key==="Enter")go(e)})};
 
@@ -109,18 +112,21 @@ N.home=function(){
 /* ---------- workload: open work per person, company or team, week by week ---------- */
 var W=st.work={by:ls("prn-wl-by","who"),max:Math.max(1,+ls("prn-wl-max","4")||4)},WEEKS=12,cellsW={};
 function split(v){return String(v||"").split(/\s*[,;\/]\s*/).map(function(x){return x.trim()}).filter(Boolean)}
+/* "Executed by: Vendor" plus a company name means the company; a real name plus a company counts for both */
+var ROLE=/^(vendor|supplier|contractor|internal|in-house|供应商|承包商|内部)?$/i;
+function uniq(a){var s={};return a.filter(function(x){var k=x.toLowerCase();if(s[k])return false;s[k]=1;return true})}
 N.workModel=function(by){var w0=PR.mondayOf(TODAY),R={},NO="\u0000";
   function add(who,it,a,b){var key=who===NO?NO:who.toLowerCase(),r=R[key]=R[key]||{name:who,late:[],w:[],tot:0};for(var i=0;i<WEEKS;i++)r.w[i]=r.w[i]||[];
-    if(it.over){r.late.push(it);r.tot++;return}var hit=false;for(i=0;i<WEEKS;i++){var x=w0+i*7,y=x+6;if(a<=y&&b>=x){r.w[i].push(it);hit=true}}if(hit)r.tot++}
+    var hit=false;if(it.over){r.late.push(it);hit=true;if(b==null||b<TODAY){r.tot++;return}}for(i=0;i<WEEKS;i++){var x=w0+i*7,y=x+6;if(a<=y&&b>=x){r.w[i].push(it);hit=true}}if(hit)r.tot++}
   var teams={};(PR.db.settings.teams||[]).forEach(function(t){teams[t.toLowerCase()]=t});
-  eachPhase(function(P,m,k,p){var late=PR.isLate(p),it=phaseItem(P,m,k,late&&p.e>=TODAY?p.s:p.e,late?"late":"finishes");it.over=late;if(/^on hold$/i.test(p.status||""))return;
-    var who=by==="team"?p.teams.slice():split(p.co||p.exec);if(!who.length)who=[NO];who.forEach(function(x){add(x,it,Math.max(p.s,TODAY),p.e)})});
+  eachPhase(function(P,m,k,p){var late=PR.isLate(p),it=phaseItem(P,m,k,late&&p.e>=TODAY?p.s:p.e,late?"late":"finishes");it.over=late;var hold=/^on hold$/i.test(p.status||"");if(hold&&!late)return;
+    var who=by==="team"?p.teams.slice():p.co&&ROLE.test(p.exec||"")?split(p.co):split(p.exec).concat(split(p.co));who=uniq(who);if(!who.length)who=[NO];who.forEach(function(x){add(x,it,Math.max(p.s,TODAY),hold?null:p.e)})});
   PR.db.projects.forEach(function(P){PR.REGS.forEach(function(g){if(g==="files"||g==="meet")return;PR.list(P,g).forEach(function(r){if(PR.isClosed(g,r))return;var e=PR.effDue(P,g,r);if(e.d==null)return;
-    var o=split(r.owner);if(by==="team")o=o.map(function(x){return teams[x.toLowerCase()]}).filter(Boolean);if(!o.length)o=[NO];
-    var f=r.item&&PR.findItem(P,r.item),it={key:g+":"+r.id,kind:g,P:P,title:PR.recTitle(g,r),sub:f?f.name:"",d:e.d,over:e.d<TODAY,owner:r.owner||"",nav:{proj:P.id,view:g,hl:r.id}};o.forEach(function(x){add(x,it,e.d,e.d)})})})});
+    var o=uniq(split(r.owner));if(by==="team")o=o.map(function(x){return teams[x.toLowerCase()]}).filter(Boolean);if(!o.length)o=[NO];
+    var f=r.item&&PR.findItem(P,r.item),it={key:g+":"+r.id,kind:g,P:P,title:PR.recTitle(g,r),sub:f?f.name:"",d:e.d,over:e.d<TODAY,owner:r.owner||"",nav:{proj:P.id,view:g,hl:r.id}};o.forEach(function(x){add(x,it,e.d,e.d<TODAY?null:e.d)})})})});
   var l=Object.keys(R).map(function(k){return R[k]}).filter(function(r){return r.tot});l.forEach(function(r){r.no=r.name===NO;r.peak=Math.max.apply(null,r.w.map(function(x){return x.length}))});
   l.sort(function(a,b){return a.no-b.no||b.peak-a.peak||b.late.length-a.late.length||b.tot-a.tot});return {w0:w0,rows:l}};
-N.work=function(){var M=N.workModel(W.by),h='<section class="over wl2"><div class="wlh"><div><h2>Workload</h2><p class="sub">Open phases and records per week. A phase counts in every week it runs; a record counts in the week it is due. Press a number to see the list.</p></div>'+
+N.work=function(){var M=N.workModel(W.by),h='<section class="over wl2"><div class="wlh"><div><h2>Workload</h2><p class="sub">Open phases and records per week. A phase counts in every week it runs; a record counts in the week it is due. Phases on hold are left out. Press a number to see the list.</p></div>'+
     '<div class="wlc"><div class="segm" role="group" aria-label="Group by">'+[["who","Person or company"],["team","Team"]].map(function(x){return '<button data-wby="'+x[0]+'" aria-pressed="'+(W.by===x[0])+'">'+x[1]+'</button>'}).join("")+'</div><label class="wlm"><span>Busy from</span><input type="number" id="wlMax" min="1" max="50" value="'+W.max+'" aria-label="Busy from this many at once"><span>at once</span></label></div></div>';
   cellsW={};if(!M.rows.length){$("#main").innerHTML=h+'<p class="empty">No open work with dates in the next 12 weeks.</p></section>';return}
   var busy=M.rows.filter(function(r){return !r.no&&r.peak>=W.max});
@@ -134,7 +140,7 @@ N.work=function(){var M=N.workModel(W.by),h='<section class="over wl2"><div clas
 /* ---------- phone: one project on one screen ---------- */
 N.brief=function(P){var L=N.lists(P),soon=[];
   eachPhase(function(Q,m,k,p){if(PR.isLate(p))return;if(p.s>TODAY&&p.s<=TODAY+28)soon.push(phaseItem(P,m,k,p.s,"starts"));else if(p.s<=TODAY&&p.e<=TODAY+28)soon.push(phaseItem(P,m,k,p.e,"finishes"))},P);soon.sort(byDate);
-  var sec=function(t,l,none,red){return '<section class="box"><h2'+(red&&l.length?' class="red"':"")+'>'+t+(l.length?' <i class="cnt'+(red?" od":"")+'">'+l.length+'</i>':"")+'</h2>'+(l.length?ul(l,15,true):'<p class="empty">'+none+'</p>')+'</section>'};
+  var sec=function(t,l,none,red){return '<section class="box" data-k="'+(l===L.late?"late":l===L.over?"over":"")+'"><h2'+(red&&l.length?' class="red"':"")+'>'+t+(l.length?' <i class="cnt'+(red?" od":"")+'">'+l.length+'</i>':"")+'</h2>'+(l.length?ul(l,l===soon?99:15,true):'<p class="empty">'+none+'</p>')+'</section>'};
   var ph=P.phases.map(function(f,i){var n=0,dn=0,acc=0,late=false;P.items.forEach(function(m){var p=m.ph[i];if(!p||!num(p.s)||/^n\/a$/i.test(p.status||""))return;n++;var c=PR.pctOf(p);acc+=c?c.v:0;if(/^done$/i.test(p.status||""))dn++;if(PR.isLate(p))late=true});
     if(!n)return "";var v=Math.round(acc/n);return '<li><span>'+esc(f.name)+'</span><i><u class="'+(late?"late":dn===n?"ok":"")+'" style="width:'+v+'%"></u></i><b>'+(dn===n?"Done":v+"%")+'</b></li>'}).join("");
   $("#main").innerHTML='<div class="brief">'+(P.items.length?"":'<p class="empty">Nothing planned yet. Use the blue button to add the first '+esc(PR.L(P).toLowerCase())+'.</p>')+sec("Late phases",L.late,"No phase is late.",true)+sec("Overdue records",L.over,"No action, document or other record is overdue.",true)+sec("Next 4 weeks",soon,"Nothing starts or finishes in the next 4 weeks.")+
@@ -145,12 +151,45 @@ var VERS=[["project-roadmap-ai","Docs version"],["project-roadmap-app","Main ver
 function peek(name){return new Promise(function(res){var made=false,q;try{q=indexedDB.open(name)}catch(e){res(null);return}
   q.onupgradeneeded=function(){made=true;q.transaction.abort()};q.onerror=function(){res(null)};q.onblocked=function(){res(null)};
   q.onsuccess=function(){var d=q.result;if(made||!d.objectStoreNames.contains("kv")){d.close();res(null);return}
-    try{var g=d.transaction("kv","readonly").objectStore("kv").get("draft");g.onsuccess=function(){d.close();var db=null;try{db=JSON.parse(g.result.json)}catch(e){}res(db&&db.projects&&db.projects.length?{db:db,at:g.result.at}:null)};g.onerror=function(){d.close();res(null)}}catch(e){d.close();res(null)}}})}
-N.bring=function(){return Promise.all(VERS.map(function(v){return peek(v[0])})).then(function(r){var f=[];r.forEach(function(x,i){if(x)f.push({n:VERS[i][1],db:x.db,at:x.at})});
-  if(!f.length){PR.toast("No projects from the other versions were found in this browser. Open their master Excel file from the File menu instead.","err");return}
-  PR.modal({title:"Copy from another version",body:'<p>The projects are copied here. That version and its Excel file stay as they are. After the copy, the two are separate.</p><div class="radios">'+f.map(function(x,i){return '<label><input type="radio" name="brv" value="'+i+'"'+(i===0?" checked":"")+'><span><b>'+x.n+'</b><small>'+x.db.projects.length+" project"+s(x.db.projects.length)+'</small><small data-noi18n>'+esc(x.db.projects.slice(0,6).map(function(p){return p.name}).join(", "))+(x.db.projects.length>6?" …":"")+'</small></span></label>'}).join("")+'</div>',
-    buttons:[{label:"Cancel"},{label:"Copy here",kind:"pri",onClick:function(m){var x=f[+$('input[name="brv"]:checked',m.body).value],db=x.db,n=db.projects.length;
-      m.close();try{PR.fixShape(db);if(PR.db.projects.length){var mm=ST.mergeIn({db:db},{union:true});PR.setDbKeep(mm.db)}else PR.setDb(db,{dirty:true});ST.touch();st.view="portfolio";st.pview="over";PR.renderAll();PR.toast("Copied "+n+" project"+s(n)+". Save once to create the Excel file of this version.")}catch(e){PR.toast("Could not copy: "+(e&&e.message||e),"err")}return false}}]})})};
+    try{var t=d.transaction("kv","readonly"),s=t.objectStore("kv"),a=s.get("draft"),b=s.get("bases"),c=s.get("fh");
+      t.oncomplete=function(){d.close();res(newest(a.result,b.result,c.result))};t.onerror=t.onabort=function(){d.close();res(null)}}catch(e){d.close();res(null)}}})}
+/* that version keeps the last edits (draft) and what its Excel file held when last read (bases). Unsaved edits of the same file win, else the file */
+function newest(dr,ba,fh){var db=null,file=(fh&&fh.name)||(ba&&ba.file)||"";
+  var useBase=ba&&(ba.W||ba.BR)&&(!fh||ba.file===fh.name)&&!(dr&&dr.dirty&&(dr.file==null||dr.file===ba.file));
+  if(useBase)try{db=PR.sync.unflat(ba.W||ba.BR,PR.emptyDb())}catch(e){db=null}
+  if(!db||!db.projects.length)try{db=JSON.parse(dr.json);file=dr.file||file}catch(e){db=null}
+  return db&&db.projects&&db.projects.length?{db:db,file:file}:null}
+/* add projects next to what is here. Projects already here are skipped, or replaced when asked. Undo reverts it */
+N.copyIn=function(src,replace){src=JSON.parse(JSON.stringify(src));PR.fixShape(src);PR.flushHistory();var db=PR.db,add=0,rep=0,skip=0;
+  if(!db.projects.length){db.settings=src.settings;db.assets=src.assets;db.astops=src.astops;db.projects=src.projects;add=src.projects.length}
+  else{var am={},key=function(a){return [a.bld,a.line,a.name].join("|").toLowerCase()};
+    src.assets.forEach(function(a){var h=db.assets.filter(function(x){return x.id===a.id||key(x)===key(a)})[0];if(h)am[a.id]=h.id;else{am[a.id]=a.id;db.assets.push(a);src.astops.forEach(function(x){if(x.a===a.id)db.astops.push(x)})}});
+    var S=db.settings,T=src.settings;S.stages=S.stages||[];(T.stages||[]).forEach(function(g){if(!S.stages.some(function(x){return x.name.toLowerCase()===String(g.name).toLowerCase()}))S.stages.push(g)});
+    (T.fields||[]).forEach(function(f){if(!(S.fields||[]).some(function(x){return x.id===f.id}))S.fields.push(f)});
+    src.projects.forEach(function(P){P.items.forEach(function(m){m.stops=(m.stops||[]).map(function(x){return am[x]}).filter(Boolean)});
+      var ix=-1;db.projects.forEach(function(x,i){if(x.id===P.id)ix=i});
+      if(ix>=0){if(replace){db.projects[ix]=P;rep++}else skip++}else{P.name=PR.uniqueName(db.projects,P.name);db.projects.push(P);add++}})}
+  PR.fixShape(db);st.view="portfolio";st.pview="over";st.projId=db.projects[0]&&db.projects[0].id;st.open=null;
+  if(add||rep)PR.changed("Copied projects from another version",{now:true});else PR.renderAll();
+  PR.toast([add?"Copied "+add+" project"+s(add)+".":"",rep?"Replaced "+rep+" project"+s(rep)+".":"",skip?"Left "+skip+" project"+s(skip)+" as already here.":"",add||rep?(ST.fh?"Undo reverts it.":"Save once to create the Excel file of this version."):""].filter(Boolean).join(" "));return {add:add,rep:rep,skip:skip}};
+function readFile(f){return f.arrayBuffer().then(PR.xlsx.parse).then(function(r){return r.db})}
+N.bring=function(){return Promise.all(VERS.map(function(v){return peek(v[0])})).then(function(r){var f=[],src=null;r.forEach(function(x,i){if(x)f.push({n:VERS[i][1],db:x.db,file:x.file})});
+  var opt=function(i,on,t,small){return '<label><input type="radio" name="brv" value="'+i+'"'+(on?" checked":"")+'><span><b>'+t+'</b>'+small+'</span></label>'};
+  var md=PR.modal({title:"Copy from another version",noFocus:true,body:'<p>The projects are copied here. That version and its Excel file stay as they are. After the copy, the two are separate.</p><div class="radios">'+f.map(function(x,i){return opt(i,i===0,x.n,'<small>'+x.db.projects.length+" project"+s(x.db.projects.length)+(x.file?' · <span data-noi18n>'+esc(x.file)+'</span>':"")+'</small><small data-noi18n>'+esc(x.db.projects.slice(0,6).map(function(p){return p.name}).join(", "))+(x.db.projects.length>6?" …":"")+'</small>')}).join("")+
+      opt("file",!f.length,"A master Excel file",'<small>Its projects are read once; nothing is written to it.</small><input type="file" id="brFile" accept=".xlsx,.xlsm">')+'</div>'+
+      (PR.db.projects.length?'<label class="chk brr"><input type="checkbox" id="brRep"> <span>Replace the projects that are already here with the copy</span></label>':""),
+    buttons:[{label:"Cancel"},{label:"Copy here",kind:"pri",onClick:function(m){var v=$('input[name="brv"]:checked',m.body).value,rep=$("#brRep"),re=!!(rep&&rep.checked),fi=$("#brFile").files[0];
+      if(v!=="file"){m.close();N.copyIn(f[+v].db,re);return false}
+      if(!fi){PR.toast("Choose the Excel file first.","err");return false}
+      readFile(fi).then(function(db){m.close();N.copyIn(db,re)}).catch(function(){PR.toast("This Excel file is not a Project Roadmap master file.","err")});return false}}]});
+  md.body.addEventListener("change",function(e){if(e.target.id==="brFile"){var q=$('input[name="brv"][value="file"]',md.body);if(q)q.checked=true}})})};
+/* opening the master file of another version: working in it would change that version too, so ask */
+ST.openPicker=async function(){var hs=await window.showOpenFilePicker({types:[{description:"Excel workbook",accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx",".xlsm"]}}],multiple:false}),h=hs[0];
+  if(/^Project_Roadmap_(Master|Team)/i.test(h.name)){var a=await new Promise(function(res){var d=false,ans=function(x){return function(){d=true;res(x)}};PR.modal({title:"This file belongs to another version",noFocus:true,onClose:function(){if(!d)res("no")},
+      body:'<p><b data-noi18n>'+esc(h.name)+'</b></p><p>Copy its projects here and leave the file as it is, or work in this file. If you work in it, every change you save here also appears in the other version.</p>',
+      buttons:[{label:"Cancel",onClick:ans("no")},{label:"Work in this file",onClick:ans("work")},{label:"Copy its projects here",kind:"pri",onClick:ans("copy")}]})});
+    if(a!=="work"){if(a==="copy")N.copyIn(await readFile(await h.getFile()),false);throw {name:"AbortError"}}}
+  return ST.attach(h)};
 
 /* the worked example also shows the three numbers, a busy week and a small project */
 var sm0=PR.sample;PR.sample=function(){var db=sm0.apply(this,arguments),A=db.projects[0],end=PR.monthEnd(TODAY)-1,T=TODAY;
@@ -168,9 +207,10 @@ document.addEventListener("click",function(ev){var t=ev.target;if(!t.closest)ret
   if(t.closest("#wImp")){PR.planImport.pick();return}
   if(t.closest("#ragBtn")&&PR.P()){PR.ragDialog(PR.P());return}
   var b=t.closest("[data-bn]");if(b){if(b.dataset.bn==="due")PR.alertsDialog();else PR.meetDialog();return}
+  if(t.closest("[data-seeall]")){var ph=st.view==="brief"&&PR.P(),LL=N.lists(ph||null),bx=t.closest("section"),k=ph?(bx.dataset.k||""):st.tile;if(LL[k])N.listDialog({late:"Late phases",month:"Finishing this month",over:"Overdue records"}[k],LL[k]);return}
   var ti=t.closest("[data-tile]");if(ti){st.tile=st.tile===ti.dataset.tile?null:ti.dataset.tile;PR.renderAll();var nb=$('[data-tile="'+ti.dataset.tile+'"]');if(nb)nb.focus({preventScroll:true});return}
   var wb=t.closest("[data-wby]");if(wb){W.by=wb.dataset.wby;lss("prn-wl-by",W.by);PR.renderAll();return}
   var wc=t.closest("[data-wc]");if(wc&&cellsW[wc.dataset.wc]){var c=cellsW[wc.dataset.wc];N.listDialog(c.t,c.l.slice().sort(byDate))}});
-document.addEventListener("change",function(e){if(e.target.id==="wlMax"){W.max=Math.max(1,Math.min(50,Math.round(+e.target.value)||4));lss("prn-wl-max",W.max);PR.renderAll()}});
+document.addEventListener("change",function(e){if(e.target.id==="wlMax"){W.max=Math.max(1,Math.min(50,Math.round(+e.target.value)||1));lss("prn-wl-max",W.max);PR.renderAll()}});
 var pb=PR.paintBell;PR.paintBell=function(){pb();N.paintNav()};
 })();

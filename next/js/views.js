@@ -263,9 +263,10 @@ document.addEventListener("scroll",function(){PR.hideTip()},true);
 PR.renderMain=function(){
   var P=PR.P();
   if(!PR.db.projects.length){renderWelcome();return}
+  if(P&&st.view==="brief"&&!PR.next.phone())st.view=PR.next.homeView(P);if(P&&P.kind==="small"&&(st.view==="matrix"||st.view==="stops"))st.view="gantt";
   $("#projHead").hidden=false;PR.renderHead();PR.renderRibbon();
   if(st.view==="portfolio"||!P){st.view="portfolio";PR.renderHead();PR.renderRibbon();renderPortfolio();return}
-  if(st.view==="brief"&&!PR.next.phone())st.view=PR.next.homeView(P);if(st.view==="brief"){$("#nn").innerHTML="";$("#legend").innerHTML="";PR.next.brief(P);return}
+if(st.view==="brief"){$("#nn").innerHTML="";$("#legend").innerHTML="";PR.next.brief(P);return}
   renderNN([{P:P}]);if(PR.next.phone()||PR.isReg(st.view)||st.view==="table"||st.view==="stops")$("#nn").innerHTML="";
   if(st.view==="gantt")renderTime(P);else if(st.view==="matrix")renderMatrix(P);else if(st.view==="stops")renderStops(P);else if(st.view==="table")renderTable(P);else if(st.view==="files")PR.renderFiles(P);else if(st.view==="meet")PR.renderMeet(P);else if(PR.isReg(st.view))PR.renderRegister(P,st.view);else{st.view="gantt";renderTime(P)}
   renderLegend(P)};

@@ -16,7 +16,7 @@ PR.dueItems=function(o){o=o||{};var db=PR.db,days=o.days!=null?o.days:(db.settin
   out.sort(function(a,b){return (a.d==null?9e9:a.d)-(b.d==null?9e9:b.d)});return out};
 PR.dueLi=function(x){var n=x.d==null?"":x.d<TODAY?(TODAY-x.d)+" day"+(TODAY-x.d===1?"":"s")+" late":x.d===TODAY?"today":"in "+(x.d-TODAY)+" day"+(x.d-TODAY===1?"":"s");
   return '<li tabindex="0" data-nav="'+esc(JSON.stringify(x.nav))+'"><span class="d'+(x.over?" red":"")+'">'+(x.d!=null?PR.fmt(x.d):"!")+'</span><span><span class="k k-'+x.kind+'">'+KIND[x.kind]+'</span> <b>'+esc(x.title)+'</b> <span class="sub">'+esc([x.sub,x.P.name,x.owner].filter(Boolean).join(" · "))+'</span></span><span class="w'+(x.over?" red":"")+'">'+n+'</span></li>'};
-PR.go=function(nav){if(!nav)return;window.scrollTo(0,0);if(nav.site){st.view="portfolio";st.pview="site";PR.closePanel();PR.renderAll();PR.assetDialog(nav.site);return}if(nav.proj){st.projId=nav.proj}if(nav.view){st.view=nav.view;st.hl=nav.hl||null;st.rf={status:"all",item:"",mine:false,q:""};PR.closePanel();PR.renderAll();return}
+PR.go=function(nav){if(!nav)return;window.scrollTo(0,0);if(nav.site){st.view="portfolio";st.pview="site";PR.closePanel();PR.renderAll();PR.assetDialog(nav.site);return}if(nav.proj){st.projId=nav.proj}if(nav.view){st.view=nav.view==="home"?PR.next.homeView(PR.findProject(nav.proj)):nav.view;st.hl=nav.hl||null;st.rf={status:"all",item:"",mine:false,q:""};PR.closePanel();PR.renderAll();return}
   if(st.view==="portfolio"||PR.isReg(st.view))st.view="gantt";PR.renderAll();if(nav.m)PR.openPanel(nav.m,nav.p)};
 
 /* ---------- bell ---------- */
@@ -49,7 +49,7 @@ PR.checkAlerts=function(onLoad){if(!PR.db||!PR.db.projects.length)return;PR.pain
 setInterval(function(){var old=TODAY;PR.refreshToday();if(old!==TODAY&&PR.db)PR.renderAll();PR.checkAlerts(false)},10*60*1000);
 
 /* ---------- search ---------- */
-function index(){var out=[],db=PR.db;(db.assets||[]).forEach(function(a){out.push({t:a.name,s:"Site machine · "+[a.bld,a.line].filter(Boolean).join(" / "),x:a.code+" "+a.notes,nav:{site:a.id}})});db.projects.forEach(function(P){out.push({t:P.name,s:"Project",nav:{proj:P.id,view:"gantt"}});
+function index(){var out=[],db=PR.db;(db.assets||[]).forEach(function(a){out.push({t:a.name,s:"Site machine · "+[a.bld,a.line].filter(Boolean).join(" / "),x:a.code+" "+a.notes,nav:{site:a.id}})});db.projects.forEach(function(P){out.push({t:P.name,s:"Project",nav:{proj:P.id,view:"home"}});
   P.items.forEach(function(m){out.push({t:m.name,s:PR.db.settings.itemLabel+" · "+P.name+(m.vendor?" · "+m.vendor:""),x:[m.loc,m.vendor,m.notes].join(" "),nav:{proj:P.id,m:m.id,p:null}});
     m.ph.forEach(function(p,k){if(num(p.s)||p.ref||p.notes)out.push({t:m.name+" · "+P.phases[k].name,s:"Phase · "+P.name+(num(p.s)?" · "+PR.fmt(p.s)+" to "+PR.fmtY(p.e):""),x:[p.ref,p.notes,p.co,p.exec].join(" "),nav:{proj:P.id,m:m.id,p:k}})})});
   PR.REGS.forEach(function(g){PR.list(P,g).forEach(function(r){out.push({t:PR.recTitle(g,r),s:KIND[g]+" · "+P.name+" · "+r.status,x:PR.REG[g].cols.map(function(c){return r[c.k]}).concat([r.notes]).join(" "),nav:{proj:P.id,view:g,hl:r.id}})})})});return out}
