@@ -27,6 +27,8 @@ The team version lives in `team/` (its own link, service worker, cache and versi
 
 The Docs version lives in `ai/`: project folders, document reading, meetings, year showcase, **Import plan** (any Excel plan layout, sized and split into projects, reviewed before import), **Export plan** (plain Excel that imports back) and an **English / Chinese** switch (`ai/js/i18n.js` translates the screen, prints and PowerPoint exports from `ai/js/i18n-zh.js`; the master Excel file stays the same).
 
+The Next version lives in `next/`: a parallel copy of the Docs version with a simpler shell (one File menu, four tabs per project, a management summary, team workload, phone screens). It keeps its own browser storage, cache and version (`node tools/bump.js YYYY.MM.DD.N next`); its Chinese text is built with `python3 tools/i18n/build.py next`.
+
 ### Releasing (updates reach every installed copy)
 Run `node tools/bump.js YYYY.MM.DD.N` before each release. It sets the same version in `sw.js`, `js/update.js` and `version.json` for the main app and the team version. Open copies check `version.json` on start, when the tab or app comes back, and every 20 minutes: an idle copy reloads itself, a busy one shows "A new version is ready / Update now". The version is shown at the bottom of the side bar, in Help and in Settings.
 
