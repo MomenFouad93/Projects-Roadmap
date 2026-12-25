@@ -1,8 +1,8 @@
 /* Project Roadmap Team service worker. Code and data: network first (always the newest version when online), cache only when offline.
    Icons: cache first. VERSION must equal version.json and BUILD in js/update.js (tools/bump.js sets all three). */
-var VERSION="2026.12.16.2";
+var VERSION="2026.12.25.1";
 var V="roadmap-team-v"+VERSION;
-var ASSETS=["./","index.html","css/app.css","css/ui.css","js/lib/pptxgen.bundle.js","js/icons.js","js/sched.js","js/reg.js","js/sync.js","js/site.js","js/alerts.js","js/core.js","js/update.js","js/xlsx.js","js/store.js","js/views.js","js/editor.js","js/export.js","js/main.js","manifest.webmanifest","version.json","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","icons/apple-touch-icon.png"];
+var ASSETS=["./","index.html","css/app.css","css/ui.css","js/lib/pptxgen.bundle.js","js/icons.js","js/sched.js","js/reg.js","js/sync.js","js/site.js","js/alerts.js","js/core.js","js/update.js","js/suite.js","suite-bar.js","js/xlsx.js","js/store.js","js/views.js","js/editor.js","js/export.js","js/main.js","manifest.webmanifest","version.json","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","icons/apple-touch-icon.png"];
 var SCOPE=new URL(self.registration.scope).pathname;
 self.addEventListener("install",function(e){e.waitUntil(caches.open(V).then(function(c){return Promise.all(ASSETS.map(function(u){return fetch(new Request(u,{cache:"reload"})).then(function(r){if(r.ok)return c.put(u==="./"?"index.html":u,r)})}))}).then(function(){return self.skipWaiting()}))});
 /* delete only this app's old caches (the main app one folder up keeps its own) */

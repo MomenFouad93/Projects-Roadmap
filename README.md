@@ -30,7 +30,7 @@ The Docs version lives in `ai/`: project folders, document reading, meetings, ye
 The Next version lives in `next/`: a parallel copy of the Docs version with a simpler shell (one File menu, four tabs per project, a management summary, team workload, phone screens). It keeps its own browser storage, cache and version (`node tools/bump.js YYYY.MM.DD.N next`); its Chinese text is built with `python3 tools/i18n/build.py next`.
 
 ### Releasing (updates reach every installed copy)
-Run `node tools/bump.js YYYY.MM.DD.N` before each release. It sets the same version in `sw.js`, `js/update.js` and `version.json` for the main app and the team version. Open copies check `version.json` on start, when the tab or app comes back, and every 20 minutes: an idle copy reloads itself, a busy one shows "A new version is ready / Update now". The version is shown at the bottom of the side bar, in Help and in Settings.
+Run `node tools/bump.js YYYY.MM.DD.N` before each release. It sets the same version in `sw.js`, `js/update.js` and `version.json` for the main app and the team version. Open copies check `version.json` on start, when the tab or app comes back, and every 20 minutes: an idle copy reloads itself, a busy one shows "A new version is ready / Update now". The version is shown in the top bar (Cairo Digital Plant suite bar, `suite-bar.js`), in Help and in Settings.
 
 ### Tablets
 On an iPad or phone, press and hold a Gantt bar for a moment, then drag it; a quick swipe scrolls.

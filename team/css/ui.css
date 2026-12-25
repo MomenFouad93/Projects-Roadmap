@@ -436,3 +436,23 @@ svg.lk .hd{fill:color-mix(in srgb,var(--ink) 55%,transparent);stroke:none}svg.lk
 @media (max-width:900px){#saveAsBtn{display:none}}
 .gp .bar,.gp .stp{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .gp .bar.dragging{outline:2px solid var(--accent);outline-offset:2px;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:3}
+/* Cairo Digital Plant suite bar (suite-bar.js): fixed 40 px navy bar on top, everything below it is offset by --suite-h */
+:root{--sh:var(--suite-h,0px)}
+#suite-bar{position:fixed;top:0;left:0;right:0}
+body{padding-top:var(--sh)}
+.app{min-height:calc(100vh - var(--sh))}
+.rail{top:var(--sh);height:calc(100vh - var(--sh));height:calc(100dvh - var(--sh))}
+.top{top:var(--sh)}
+.banner{top:calc(var(--sh) + var(--toph,56px))}
+.panel{top:var(--sh)}
+.modal{top:var(--sh)}
+.mbox{max-height:calc(100vh - 24px - var(--sh));max-height:calc(100dvh - 24px - var(--sh))}
+.gp{max-height:max(440px,calc(100vh - 150px - var(--sh)))}
+.mx{max-height:calc(100vh - 230px - var(--sh))}
+.tbl-wrap{max-height:calc(100vh - 250px - var(--sh))}
+@media (max-width:900px){.rail{bottom:0;height:auto}}
+body.presenting #suite-bar{display:none}
+body.presenting{padding-top:0}
+@media print{body{padding-top:0!important}}
+.site{max-height:calc(100vh - 230px - var(--sh))}
+.tl{max-height:calc(100vh - 250px - var(--sh))}
