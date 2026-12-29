@@ -88,7 +88,7 @@ PR.newItem=function(P,name){return {id:PR.uid(),name:name||"New "+PR.db.settings
 PR.newAction=function(item,phase){return {id:PR.uid(),item:item||"",phase:phase||"",text:"",owner:"",due:null,status:"Open",notes:""}};
 /* Ids come back from the Excel file and are used inside HTML attributes. An id with a character that could break out of an attribute
    is swapped for a safe one (same input gives the same id, so everybody who opens the file gets the same one). Normal ids are never touched. */
-var BADID=/[<>"'`]/,IDREF={id:1,item:1,phase:1,file:1,after:1,m:1,p:1,a:1,stops:1,projs:1};
+var BADID=/[<>"'`\\\x00-\x1f]/,IDREF={id:1,item:1,phase:1,file:1,after:1,m:1,p:1,a:1,stops:1,projs:1};
 PR.safeIds=function(db){var map={},n=0;
   (function find(o){if(!o||typeof o!=="object")return;Object.keys(o).forEach(function(k){var v=o[k];if(k==="id"&&v!=null&&typeof v!=="object"&&BADID.test(v)){v=o[k]=String(v);if(!Object.prototype.hasOwnProperty.call(map,v)){map[v]=PR.hid("id|"+v);n++}}else if(v&&typeof v==="object")find(v)})})(db);
   if(n)(function fix(o,key){Object.keys(o).forEach(function(k){var v=o[k],kk=Array.isArray(o)?key:k;
