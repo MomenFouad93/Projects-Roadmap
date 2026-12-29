@@ -43,7 +43,7 @@ D.scan=async function(ask){if(!D.ws||D.busy)return 0;if(!(await perm(D.ws,!!ask)
   try{await D.ensureFolders();var ids=PR.db.projects.map(function(P){return [P.id,P.folder]});
     for(var i=0;i<ids.length;i++){var dir;try{dir=await D.ws.getDirectoryHandle(ids[i][1])}catch(e){continue}var list=[];try{await walk(dir,"",0,list)}catch(e){continue}
       for(var j=0;j<list.length;j++){var it=list[j],P=PR.findProject(ids[i][0]);if(!P)break;var id=fid(P.id,it.path);
-        try{var f=await it.h.getFile(),sig=f.size+"|"+f.lastModified,rec=PR.findRec(P,"files",id);if(rec&&rec.sig===sig)continue;
+        try{var f=await it.h.getFile();if(f.size>15e7){fail.push(it.path);continue}var sig=f.size+"|"+f.lastModified,rec=PR.findRec(P,"files",id);if(rec&&rec.sig===sig)continue;
           var res=await D.understand(P.id,f);upsert(P.id,id,f.name,it.path,sig,res);n++}catch(e){fail.push(it.path)}}}}
   finally{D.busy=false}
   if(n)PR.changed("Read "+n+" new file"+(n>1?"s":"")+" from the project folders");paint();
@@ -65,9 +65,13 @@ D.addFiles=async function(files,pid,quiet){files=[].slice.call(files||[]).filter
   var todo=recs.filter(function(r){return r.status==="New"});if(todo.length===1)D.review(pidd,todo[0].id);else PR.toast(recs.length+" files read. "+(todo.length?todo.length+" have updates to review.":"Nothing in them to apply to the plan."))};
 function pickProject(n){return new Promise(function(res){var done=false;PR.modal({title:"Which project "+(n>1?"are these files":"is this file")+" for?",body:'<div class="fgrid"><label class="fl wide"><span>Project</span><select data-k="pp">'+PR.db.projects.map(function(P){return '<option value="'+P.id+'">'+esc(P.name)+'</option>'}).join("")+'</select></label></div>',
   onClose:function(){if(!done)res(null)},buttons:[{label:"Cancel"},{label:"Read",kind:"pri",onClick:function(m){done=true;res(PR.findProject($('[data-k="pp"]',m.body).value))}}]})})}
+/* A web page (.htm, .html) from a project folder would run its scripts with this app's rights (saved plans, AI key). It is shown with scripts and outside addresses switched off. */
+D.viewBlob=function(f){if(/^(application\/pdf|image\/(png|jpeg|gif|webp)|text\/(plain|csv|markdown))$/i.test(f.type)||/\.(xlsx|xlsm|docx|eml|md|csv|txt)$/i.test(f.name))return f;
+  if(/\.html?$/i.test(f.name))return new Blob(['<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'">',f],{type:"text/html"});
+  return new Blob([f],{type:"application/octet-stream"})};
 D.open=async function(pid,id){var P=PR.findProject(pid),r=P&&PR.findRec(P,"files",id);if(!r)return;if(!r.path||!D.ws){PR.toast("This file was dropped in without a connected folder, so the app has no copy to open.","err");return}
   try{if(!(await perm(D.ws,true)))throw new Error("no access to the folder");var dir=await D.ws.getDirectoryHandle(P.folder),parts=r.path.split("/");for(var i=0;i<parts.length-1;i++)dir=await dir.getDirectoryHandle(parts[i]);
-    var f=await(await dir.getFileHandle(parts[parts.length-1])).getFile(),u=URL.createObjectURL(f);window.open(u,"_blank");setTimeout(function(){URL.revokeObjectURL(u)},60000)}catch(e){PR.toast("Could not open "+r.name+" (moved or renamed?).","err")}};
+    var f=await(await dir.getFileHandle(parts[parts.length-1])).getFile(),u=URL.createObjectURL(D.viewBlob(f));window.open(u,"_blank","noopener");setTimeout(function(){URL.revokeObjectURL(u)},60000)}catch(e){PR.toast("Could not open "+r.name+" (moved or renamed?).","err")}};
 
 /* ---------- reading ---------- */
 var pdfjs=null;
@@ -232,7 +236,7 @@ function sLabel(P,s,m){var L=PR.L(P).toLowerCase(),k=s.phase?PR.findPhase(P,s.ph
   if(s.t==="set"){var f={budget:"Budget",spent:"Spent",lead:"Lead time",vendor:"Vendor"}[s.field],isM=s.field==="budget"||s.field==="spent",nowv=m?m[s.field]:"";return "<b>"+f+"</b>: "+(s.add?"add ":"set to ")+esc(isM?mn(s.value,s.cur):s.value)+'<span class="sub"> (now '+esc(nowv===""||nowv==null?"empty":isM&&num(nowv)?mn(nowv):nowv)+")</span>"}
   if(s.t==="doc")return "<b>Documents</b>: "+(s.doc?"update ":"add ")+esc(s.type)+" “"+esc(s.title)+"”"+(s.ref?", no. "+esc(s.ref):"")+(s.ver?", version "+esc(s.ver):"")+", status "+esc(s.status);
   if(s.t==="action")return "<b>Action</b>: "+esc(s.text)+(s.due!=null?", due "+esc(PR.fmtY(s.due)):"")+(s.owner?", owner "+esc(s.owner):"");
-  if(s.t==="risk")return "<b>Risk / issue</b>: "+esc(s.title)+" (impact "+s.impact+")";
+  if(s.t==="risk")return "<b>Risk / issue</b>: "+esc(s.title)+" (impact "+esc(s.impact)+")";
   if(s.t==="log")return "<b>Follow-up log</b>: "+esc(s.title);return ""}
 D.review=function(pid,id){var P=PR.findProject(pid),r=P&&PR.findRec(P,"files",id);if(!r)return;var facts;try{facts=JSON.parse(r.facts||"{}")}catch(e){facts={}}var S=facts.sugg||[],picked=r.item||facts.item||"",L=PR.L(P);
   function body(){var P2=PR.findProject(pid);if(!P2)return "";var m0=picked?PR.findItem(P2,picked):null,needs=S.some(function(s){return (s.t==="phase"||s.t==="set")&&!s.item});
@@ -252,7 +256,7 @@ D.apply=function(pid,id,list,picked){var P=PR.findProject(pid),r=P&&PR.findRec(P
     else if(s.t==="set"){if(!m)return;if(s.field==="budget"||s.field==="spent"){var old=num(m[s.field])?m[s.field]:0;m[s.field]=s.add?old+s.value:s.value;if(s.field==="budget"&&old&&Math.round(old)!==Math.round(s.value)){var lg=PR.newRec("log",iid,"");lg.kind="Note";lg.title="Budget of "+m.name+" changed from "+PR.money(old)+" to "+PR.money(s.value)+" (file: "+r.name+")";lg.status="Closed";P.log.push(lg)}}else m[s.field]=s.value;n++}
     else if(s.t==="doc"){var d=s.doc?PR.findRec(P,"docs",s.doc):null;if(!d){d=PR.newRec("docs",iid,s.phase||"");d.type=s.type;d.title=s.title;P.docs.push(d)}if(s.ref)d.ref=s.ref;if(s.ver)d.ver=s.ver;if(s.status)d.status=s.status;d.notes=(d.notes?d.notes+" ":"")+"File: "+r.name;n++}
     else if(s.t==="action"){var a=PR.newRec("actions",iid,"");a.text=s.text;a.due=s.due==null?null:s.due;a.owner=s.owner||"";P.actions.push(a);n++}
-    else if(s.t==="risk"){var rk=PR.newRec("risks",iid,"");rk.kind="Issue";rk.title=s.title;rk.impact=s.impact;rk.prob=null;P.risks.push(rk);n++}
+    else if(s.t==="risk"){var rk=PR.newRec("risks",iid,"");rk.kind="Issue";rk.title=s.title;rk.impact=num(+s.impact)?Math.max(1,Math.min(5,Math.round(+s.impact)||3)):3;rk.prob=null;P.risks.push(rk);n++}
     else if(s.t==="log"){var l=PR.newRec("log",iid,"");l.kind=s.kind||"Note";l.title=s.title;l.date=s.date==null?TODAY:s.date;l.status="Closed";P.log.push(l);n++}});
   r.status=n?"Applied":r.status;if(picked!=null)r.item=PR.findItem(P,picked)?picked:"";P.updated=TODAY;PR.changed("Apply "+n+" update"+(n===1?"":"s")+" from "+r.name);return n};
 

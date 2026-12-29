@@ -156,6 +156,8 @@ function tags(el,t){return Array.prototype.slice.call(el.getElementsByTagNameNS(
 function txt(el){return tags(el,"t").filter(function(t){return !t.parentNode||t.parentNode.localName!=="rPh"}).map(function(t){return t.textContent}).join("")}
 X.read=function(buf){
   return JSZip.loadAsync(buf).then(function(zip){
+    /* a small file can unpack to gigabytes and freeze the page */
+    var big=0;zip.forEach(function(p,f){big+=(f._data&&f._data.uncompressedSize)||0});if(big>6e8)throw new Error("This Excel file is too big to open here.");
     var get=function(n){var f=zip.file(n);return f?f.async("string"):Promise.resolve("")};
     return Promise.all([get("xl/workbook.xml"),get("xl/_rels/workbook.xml.rels"),get("xl/sharedStrings.xml")]).then(function(r){
       if(!r[0])throw new Error("NOTXLSX");

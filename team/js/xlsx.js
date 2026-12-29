@@ -183,6 +183,8 @@ function tags(el,t){return Array.prototype.slice.call(el.getElementsByTagNameNS(
 function txt(el){return tags(el,"t").filter(function(t){return !t.parentNode||t.parentNode.localName!=="rPh"}).map(function(t){return t.textContent}).join("")}
 X.read=function(buf){
   return JSZip.loadAsync(buf).then(function(zip){
+    /* a small file can unpack to gigabytes and freeze the page */
+    var big=0;zip.forEach(function(p,f){big+=(f._data&&f._data.uncompressedSize)||0});if(big>6e8)throw new Error("This Excel file is too big to open here.");
     var get=function(n){var f=zip.file(n);return f?f.async("string"):Promise.resolve("")};
     return Promise.all([get("xl/workbook.xml"),get("xl/_rels/workbook.xml.rels"),get("xl/sharedStrings.xml")]).then(function(r){
       if(!r[0])throw new Error("NOTXLSX");
@@ -208,6 +210,7 @@ function table(rows){
   return {recs:recs,H:H}}
 var yes=function(v){return /^(y|yes|true|1)$/i.test(String(v).trim())};
 var str=function(v){return v==null?"":String(v).trim()};
+var strs=function(a){return Array.isArray(a)?a.filter(function(x){return typeof x==="string"}).slice(0,500):[]};
 
 X.fromSheets=function(sh){
   if(sh.projects&&sh.tasks)return fromMaster(sh);
@@ -224,7 +227,7 @@ function fromMaster(sh){
     else if(k==="durationunit")S0.durUnit=/cal/i.test(v)?"cal":"work";else if(k==="autolink")S0.autoLink=!/^(no|false|0)$/i.test(v);else if(k==="reminddays"&&v!==""&&!isNaN(+v))S0.remindDays=Math.max(0,Math.round(+v));
     else if(k==="holiday"&&v){var hd=PR.parseDate(r.get("value"),null,"");if(hd!=null)S0.holidays.push({d:hd,name:str(r.get("extra 1"))})}
     else if(k==="sitewarn"&&v!==""&&!isNaN(+v))S0.siteWarn=Math.max(0,Math.min(100,Math.round(+v)));
-    else if(k==="siteview"&&v){try{var sv=JSON.parse(str(r.get("extra 1")));S0.siteViews.push({id:sv.id||PR.hid("sv|"+v),name:v,blds:sv.blds||[],lines:sv.lines||[],projs:sv.projs||[],months:sv.months||12,flip:!!sv.flip,newm:sv.newm!==false})}catch(e){warn.push('Settings: the saved site view "'+v+'" could not be read.')}}
+    else if(k==="siteview"&&v){try{var sv=JSON.parse(str(r.get("extra 1")));S0.siteViews.push({id:sv.id||PR.hid("sv|"+v),name:v,blds:strs(sv.blds),lines:strs(sv.lines),projs:strs(sv.projs),months:Math.max(1,Math.min(60,Math.round(+sv.months)||12)),flip:!!sv.flip,newm:sv.newm!==false})}catch(e){warn.push('Settings: the saved site view "'+v+'" could not be read.')}}
     else if(k==="itemlabel"&&v)S0.itemLabel=v;else if(k==="currency")S0.currency=v;else if(k==="style"&&v)S0.style=v;else if(k==="autosavesec"&&+v>=5)S0.autosaveSec=Math.round(+v);
     else if(k==="team"&&v){if(!S0._t){S0.teams=[];S0._t=1}S0.teams.push(v)}else if(k==="company"&&v){if(!S0._c){S0.companies=[];S0._c=1}S0.companies.push(v)}
     else if(k==="stage"&&v){if(!S0._s){S0.stages=[];S0._s=1}S0.stages.push({name:v,fill:str(r.get("extra 1"))||"A5A5A5",text:str(r.get("extra 2"))||"FFFFFF"})}

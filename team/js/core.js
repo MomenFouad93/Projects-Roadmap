@@ -84,8 +84,18 @@ PR.newProject=function(name,libNames,kind){
     phases:phs,items:[],actions:[],docs:[],risks:[],changes:[],punch:[],log:[],kind:"",rag:"",ragNote:"",ragAt:null}};
 PR.newItem=function(P,name){return {id:PR.uid(),name:name||"New "+PR.db.settings.itemLabel.toLowerCase(),loc:"",vendor:"",budget:"",spent:"",lead:"",out:"",stopFrom:null,stopTo:null,notes:"",cf:{},ph:P.phases.map(PR.blankPh)}};
 PR.newAction=function(item,phase){return {id:PR.uid(),item:item||"",phase:phase||"",text:"",owner:"",due:null,status:"Open",notes:""}};
+/* Ids come back from the Excel file and are used inside HTML attributes. An id with a character that could break out of an attribute
+   is swapped for a safe one (same input gives the same id, so everybody who opens the file gets the same one). Normal ids are never touched. */
+var BADID=/[<>"'`]/,IDREF={id:1,item:1,phase:1,file:1,after:1,m:1,p:1,a:1,stops:1,projs:1};
+PR.safeIds=function(db){var map={},n=0;
+  (function find(o){if(!o||typeof o!=="object")return;Object.keys(o).forEach(function(k){var v=o[k];if(k==="id"&&v!=null&&typeof v!=="object"&&BADID.test(v)){v=o[k]=String(v);if(!Object.prototype.hasOwnProperty.call(map,v)){map[v]=PR.hid("id|"+v);n++}}else if(v&&typeof v==="object")find(v)})})(db);
+  if(n)(function fix(o,key){Object.keys(o).forEach(function(k){var v=o[k],kk=Array.isArray(o)?key:k;
+    if(typeof v==="string"){if(IDREF[kk]&&Object.prototype.hasOwnProperty.call(map,v))o[k]=map[v]}
+    else if(v&&typeof v==="object"){if(k==="cf")Object.keys(v).forEach(function(f){if(Object.prototype.hasOwnProperty.call(map,f)){v[map[f]]=v[f];delete v[f]}});fix(v,kk)}})})(db,"");
+  return db};
 /* keep every item's phase array the same length as the project's phase list */
 PR.fixShape=function(db){
+  PR.safeIds(db);
   var S=db.settings;S.stages=S.stages&&S.stages.length?S.stages:PR.defaultSettings().stages;
   var hex=/^[0-9A-Fa-f]{6}$/;S.stages.forEach(function(g){g.name=String(g.name||"Other");if(!hex.test(g.fill))g.fill="A5A5A5";if(!hex.test(g.text))g.text="FFFFFF";g.fill=g.fill.toUpperCase();g.text=g.text.toUpperCase()});
   S.currency=String(S.currency==null?"":S.currency).replace(/[<>&"'`]/g,"");S.itemLabel=String(S.itemLabel||"Machine");

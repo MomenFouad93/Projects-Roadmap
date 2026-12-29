@@ -32,5 +32,8 @@ The Next version lives in `next/`: a parallel copy of the Docs version with a si
 ### Releasing (updates reach every installed copy)
 Run `node tools/bump.js YYYY.MM.DD.N` before each release. It sets the same version in `sw.js`, `js/update.js` and `version.json` for the main app and the team version. Open copies check `version.json` on start, when the tab or app comes back, and every 20 minutes: an idle copy reloads itself, a busy one shows "A new version is ready / Update now". The version is shown in the top bar (Cairo Digital Plant suite bar, `suite-bar.js`), in Help and in Settings.
 
+### Security
+Each `index.html` has a Content-Security-Policy. A new outside address must be added to its `connect-src`. The main and team versions talk only to their own site; `ai/` and `next/` allow any https address because the AI reader accepts a company gateway. Text from an Excel file or a project folder is data: pass it through `PR.esc` before it goes into HTML. In `team/`, `ai/` and `next/`, `PR.safeIds` (js/core.js) replaces ids that could break out of an attribute.
+
 ### Tablets
 On an iPad or phone, press and hold a Gantt bar for a moment, then drag it; a quick swipe scrolls.
