@@ -35,5 +35,11 @@ Run `node tools/bump.js YYYY.MM.DD.N` before each release. It sets the same vers
 ### Security
 Each `index.html` has a Content-Security-Policy. A new outside address must be added to its `connect-src`. The main and team versions talk only to their own site; `ai/` and `next/` allow any https address because the AI reader accepts a company gateway. Text from an Excel file or a project folder is data: pass it through `PR.esc` before it goes into HTML. In `team/`, `ai/` and `next/`, `PR.safeIds` (js/core.js) replaces ids that could break out of an attribute.
 
+### Sharing one file
+Every save writes a short mark into the Settings sheet (`saveMarks`). In `team/`, `ai/` and `next/`, a file that comes back without your last mark was written over your save (two people in the same second, or a sync clash), so your changes are merged in again. The root worker (`sw.js`) leaves the folders `team/`, `ai/` and `next/` to their own workers.
+
+### Release 2026.12.30.1
+Full check of the four versions. Fixed: Docs could write over a master file already in the connected folder; two saves in the same second could lose one; a quotation could replace the machine's lead person with a delivery time; a huge "Shift all dates" froze the app; Discard in a meeting did nothing visible; a false "new version" bar on the first visit; links to a phase with " / " in its name, team names with a comma and untitled actions were lost on reopening; the status column and top bar were cut off on narrow screens; "SAT" read "Saturday" in Chinese.
+
 ### Tablets
 On an iPad or phone, press and hold a Gantt bar for a moment, then drag it; a quick swipe scrolls.

@@ -1,0 +1,11 @@
+{
+ "(The Excel copy always contains all projects.)": "（Excel 副本始终包含所有项目。）",
+ "Set your name in Sharing first": "请先在“共享”中设置您的姓名",
+ "That is too many days: the dates would leave the calendar.": "天数过大：日期将超出日历范围。",
+ "Keep at least one phase.": "请至少保留一个阶段。",
+ "That file was left as it is. Press Save to choose where to keep the projects on screen.": "该文件保持不变。请点击“保存”，选择屏幕上项目的保存位置。",
+ "Plan at a glance ({0}/{1})": "计划概览（{0}/{1}）",
+ "Phase matrix ({0}/{1})": "阶段矩阵（{0}/{1}）",
+ "Next 4 weeks ({0}/{1})": "未来 4 周（{0}/{1}）",
+ "Open actions ({0}/{1})": "待处理行动项（{0}/{1}）"
+}

@@ -3,7 +3,7 @@
 "use strict";
 var PR=window.PR,num=PR.num,X=PR.xlsx={};
 function colL(n){var s="";n++;while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
-function xe(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]}).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"")}
+function xe(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]}).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g,"")}
 function serial(d){return d+25569}
 
 /* ================= writer ================= */
@@ -205,7 +205,7 @@ function fromMaster(sh){
   function item(p,name){var k=name.toLowerCase(),f=p.items.filter(function(m){return m.name.toLowerCase()===k})[0];if(!f){f=PR.newItem(p,name);f.ph=[];p.items.push(f)}return f}
   var fieldCols=S0.fields.map(function(f){return f.name.toLowerCase()});
   table(sh.items).recs.forEach(function(r){var pn=str(r.get("project")),nm=str(r.get("item"));if(!pn||!nm)return;var p=proj(pn),m=item(p,nm),w=pn+", "+nm;
-    m.loc=str(r.get("area / line"));m.vendor=str(r.get("vendor"));var b=r.get("budget"),s=r.get("spent");m.budget=num(b)?b:str(b);m.spent=num(s)?s:str(s);m.lead=str(r.get("lead"));m.out=str(r.get("replaces / comes out"));
+    m.loc=str(r.get("area / line"));m.vendor=str(r.get("vendor"));var b=r.get("budget"),s=r.get("spent");m.budget=PR.toNum(b);m.spent=PR.toNum(s);m.lead=str(r.get("lead"));m.out=str(r.get("replaces / comes out"));
     m.stopFrom=PR.parseDate(r.get("stop from"),warn,w+", stop from");m.stopTo=PR.parseDate(r.get("stop to"),warn,w+", stop to");m.notes=str(r.get("notes"));
     S0.fields.forEach(function(f){var nl=f.name.toLowerCase(),clash=["project","item","area / line","vendor","budget","spent","lead","replaces / comes out","stop from","stop to","notes"].indexOf(nl)>=0,v=clash?r.get(nl+" (custom)"):r.get(nl);if(!clash&&(v===""||v==null))v=r.get(nl+" (custom)");if(v===""||v==null)return;m.cf[f.id]=f.type==="date"?PR.parseDate(v,warn,w+", "+f.name):f.type==="number"?(num(v)?v:+v||null):str(v)})});
   table(sh.tasks).recs.forEach(function(r){var pn=str(r.get("project")),nm=str(r.get("item")),pnm=str(r.get("phase"));if(!pn||!nm||!pnm)return;
@@ -216,9 +216,9 @@ function fromMaster(sh){
     if(PR.num(q.s)&&!PR.num(q.e))q.e=q.s;if(PR.num(q.e)&&!PR.num(q.s))q.s=q.e;
     if(PR.num(q.s)&&q.e<q.s){warn.push(w+": end is before start, so the two dates were swapped.");var t=q.s;q.s=q.e;q.e=t}
     var st=str(r.get("status")),hit=PR.STATUSES.filter(function(x){return x.toLowerCase()===st.toLowerCase()})[0];q.status=hit||"";if(st&&!hit)warn.push(w+': status "'+st+'" is not one of '+PR.STATUSES.join(", ")+", so it is left blank.");
-    var pc=r.get("% done");q.pct=num(pc)?pc:(pc!==""&&!isNaN(+pc)?+pc:null);q.exec=str(r.get("executed by"));q.co=str(r.get("company"));q.teams=str(r.get("teams")).split(/[,;]/).map(function(x){return x.trim()}).filter(Boolean);
+    var pc=r.get("% done");q.pct=num(pc)?pc:(pc!==""&&!isNaN(+pc)?+pc:null);q.exec=str(r.get("executed by"));q.co=str(r.get("company"));q.teams=PR.splitTeams(r.get("teams"),S0.teams);
     q.ref=str(r.get("ref no."));q.notes=str(r.get("notes"));q.bs=PR.parseDate(r.get("baseline start"),warn,w+", baseline start");q.be=PR.parseDate(r.get("baseline end"),warn,w+", baseline end")});
-  var ac=table(sh.actions).recs;ac.forEach(function(r){var pn=str(r.get("project")),tx=str(r.get("action"));if(!pn||!tx)return;var p=proj(pn),inm=str(r.get("item")),it=inm?item(p,inm):null;
+  var ac=table(sh.actions).recs;ac.forEach(function(r){var pn=str(r.get("project")),tx=str(r.get("action"));if(!pn||!(tx||str(r.get("owner"))||r.get("due")!==""||str(r.get("item"))))return;var p=proj(pn),inm=str(r.get("item")),it=inm?item(p,inm):null;
     p.actions.push({id:PR.uid(),item:it?it.id:"",text:tx,owner:str(r.get("owner")),due:PR.parseDate(r.get("due"),warn,pn+", action due"),status:/^(in progress|done)$/i.test(str(r.get("status")))?str(r.get("status")).replace(/^./,function(c){return c.toUpperCase()}).replace(/^In progress$/i,"In progress"):"Open"})});
   db.projects.forEach(function(p){if(!p.phases.length)p.phases=PR.newProject("x").phases;if(!p.updated)p.updated=TODAY});
   PR.fixShape(db);return {db:db,warnings:warn,format:"master"}}
@@ -242,7 +242,7 @@ function fromLegacy(rows){
   var labC=col("machine details");if(labC<0)labC=0;var valC=labC+1,lastRow=R.length?R[R.length-1]:hr;
   for(var r0=hr+1;r0<=lastRow;r0++){if(low(r0,labC)!=="machine")continue;var name=s(r0,valC);if(!name){r0+=NP-1;continue}
     var f={};for(var k=0;k<NP+2;k++){var lb=low(r0+k,labC);if(k>0&&lb==="machine")break;if(lb&&!(lb in f))f[lb]=cell(r0+k,valC)}
-    var gv=function(l){return l in f?f[l]:""},m=PR.newItem(P,name),bud=gv("budget (eur)");m.budget=num(bud)?bud:String(bud).trim();m.loc=String(gv("building / line")).trim();m.vendor=String(gv("vendor")).trim();
+    var gv=function(l){return l in f?f[l]:""},m=PR.newItem(P,name),bud=gv("budget (eur)");m.budget=PR.toNum(bud);m.loc=String(gv("building / line")).trim();m.vendor=String(gv("vendor")).trim();
     m.out=String(gv("comes out / replaces")).trim();m.lead=String(gv("lead")).trim();m.notes=String(gv("notes")).trim();
     m.stopFrom=PR.parseDate(gv("production stop from"),warn,name+", production stop from");m.stopTo=PR.parseDate(gv("production stop to"),warn,name+", production stop to");
     for(var i=0;i<NP;i++){var rr=r0+i,p=m.ph[i];p.s=cS<0?null:PR.parseDate(cell(rr,cS),warn,name+", "+phases[i].name+" start");p.e=cE<0?null:PR.parseDate(cell(rr,cE),warn,name+", "+phases[i].name+" end");

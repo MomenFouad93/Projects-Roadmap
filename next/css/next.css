@@ -130,3 +130,4 @@ html:lang(zh-CN) .tab{letter-spacing:.01em}
 .panel:not(.on){box-shadow:none}
 .alist li .k-phase{background:var(--surface-3);color:var(--muted)}.alist li:has(.d.red) .k-phase{background:var(--latebg);color:var(--late)}
 #brFile{display:block;margin-top:6px;max-width:100%;font:inherit}.brr{margin-top:12px;display:flex;gap:8px}
+.page:has(.hometabs)>#note:not([hidden]),.page:has(.hometabs)>#warn:not(:empty){margin-bottom:34px}

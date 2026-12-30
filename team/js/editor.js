@@ -82,7 +82,7 @@ function drawPanel(){
 PR.drawPanel=function(){if(st.open!=null&&$("#panel").classList.contains("on"))drawPanel()};
 function setItemField(m,k,v){
   if(k==="name"){var P=PR.P();m.name=PR.uniqueName(P.items,v.trim()||"Unnamed",m);return}
-  if(k==="budget"||k==="spent"){var tv=v.trim().replace(/,/g,""),n=tv===""?"":+tv;m[k]=tv===""?"":(isNaN(n)?v.trim():n);return}
+  if(k==="budget"||k==="spent"){m[k]=PR.toNum(v);return}
   if(k==="stopFrom"||k==="stopTo"){if(v!==""&&PR.fromIso(v)==null)return;m[k]=PR.fromIso(v);if(num(m.stopFrom)&&num(m.stopTo)&&m.stopTo<m.stopFrom){if(k==="stopFrom")m.stopTo=m.stopFrom;else m.stopFrom=m.stopTo}return}
   if(k.indexOf("cf:")===0){var f=PR.db.settings.fields.filter(function(x){return x.id===k.slice(3)})[0];if(f&&f.type==="date"&&v!==""&&PR.fromIso(v)==null)return;if(f)m.cf[f.id]=f.type==="date"?PR.fromIso(v):f.type==="number"?(v===""?null:+v):v;return}
   m[k]=v}
@@ -113,6 +113,7 @@ $("#panel").addEventListener("keydown",function(ev){if(ev.key==="Enter"&&ev.targ
   if(PR.db.settings.teams.indexOf(v)<0)PR.db.settings.teams.push(v);if(p.teams.indexOf(v)<0)p.teams.push(v);PR.changed("Add team",{soft:true});var ph=ev.target.closest("details").dataset.p;drawPanel();var d=$('#panel details[data-p="'+ph+'"]');if(d)d.open=true}});
 function shiftDialog(m){PR.modal({title:"Shift all dates of "+m.name,body:'<p>Moves every phase and the production stop by the same number of days. Use a negative number to move earlier.</p><div class="fgrid">'+inp("Days (for example 14 or -7)","days","0",{type:"number"})+'</div>',
   buttons:[{label:"Cancel"},{label:"Shift",kind:"pri",onClick:function(md){var d=Math.round(+$('[data-k="days"]',md.body).value);if(!d){PR.toast("Type a number of days.","err");return false}
+    if(m.ph.some(function(p){return num(p.s)&&!PR.dayOk(p.s+d)||num(p.e)&&!PR.dayOk(p.e+d)})||num(m.stopFrom)&&!PR.dayOk(m.stopFrom+d)||num(m.stopTo)&&!PR.dayOk(m.stopTo+d)){PR.toast("That is too many days: the dates would leave the calendar.","err");return false}
     m.ph.forEach(function(p){if(num(p.s))p.s+=d;if(num(p.e))p.e+=d});if(num(m.stopFrom))m.stopFrom+=d;if(num(m.stopTo))m.stopTo+=d;PR.changed("Shift dates",{soft:true});drawPanel();PR.toast("Moved "+(d>0?"+":"")+d+" days.")}}]})}
 
 /* ---------- phases editor ---------- */
@@ -125,7 +126,7 @@ PR.phasesDialog=function(){
     h+='</tbody></table><div class="addrow"><select id="libSel"><option value="">Add a phase from the library...</option>'+PR.LIB.map(function(l,i){return '<option value="'+i+'">'+esc(l.name)+" ("+esc(l.stage)+")</option>"}).join("")+'</select><button class="tb" id="addCustom">+ Add a custom phase</button><button class="tb" id="linkStd" title="FAT after manufacturing, shipping after FAT, installation after shipping, then SAT, IQ, OQ, PQ and release in a chain. Site preparation stays free.">Use the standard links</button><button class="tb" id="linkSeq" title="Each phase starts after the one above it">Link each phase to the one above</button><button class="tb" id="linkNone">Remove all links</button></div>';
     m.body.innerHTML=h}
   var md=PR.modal({title:"Phases of "+P.name,wide:true,noFocus:true,body:"",buttons:[{label:"Cancel"},{label:"Apply",kind:"pri",onClick:function(m){
-    readRows(m);if(rows.some(function(r){return !r.name.trim()})){PR.toast("Every phase needs a name.","err");return false}
+    readRows(m);if(!rows.length){PR.toast("Keep at least one phase.","err");return false}if(rows.some(function(r){return !r.name.trim()})){PR.toast("Every phase needs a name.","err");return false}
     var names={};for(var i=0;i<rows.length;i++){var k=rows[i].name.trim().toLowerCase();if(names[k]){PR.toast('Two phases are called "'+rows[i].name+'". Rename one.',"err");return false}names[k]=1}
     var lost=0;P.phases.forEach(function(p,i){if(!rows.some(function(r){return r.orig===i}))P.items.forEach(function(it){if(num(it.ph[i].s))lost++})});
     var ids={};rows.forEach(function(r){ids[r.id]=1});
@@ -169,7 +170,7 @@ PR.settingsDialog=function(){
     if(!stages.length){PR.toast("Keep at least one stage.","err");return false}
     var rename={},alive={},fb=(stages.filter(function(x){return x.name==='Other'})[0]||stages[0]).name;stages.forEach(function(x){if(x.orig){rename[x.orig]=x.name;alive[x.orig]=1}});S.stages.forEach(function(o){if(!alive[o.name])rename[o.name]=fb});
     applied=true;S.stages=stages.map(function(x){return {name:x.name,fill:x.fill,text:x.text}});PR.db.projects.forEach(function(P){P.phases.forEach(function(p){if(rename[p.stage])p.stage=rename[p.stage]})});
-    var keep={};fields=fields.filter(function(f){return f.name});fields.forEach(function(f){keep[f.id]=1});
+    var keep={};fields=fields.filter(function(f){return f.name});var okf=[];fields.forEach(function(f){f.name=PR.uniqueName(okf,f.name);okf.push(f)});/* two fields with one name would share one Excel column */fields.forEach(function(f){keep[f.id]=1});
     PR.db.projects.forEach(function(P){P.items.forEach(function(it){Object.keys(it.cf).forEach(function(k){if(!keep[k])delete it.cf[k]})})});
     S.fields=fields.map(function(f){return {id:f.id,name:f.name,type:f.type,options:String(f.options).split(",").map(function(x){return x.trim()}).filter(Boolean)}});
     PR.fixShape(PR.db);PR.changed("Settings")}}]});

@@ -269,7 +269,7 @@ function build(name,ts,size,fileName){
       it.ph=P.phases.map(function(){return PR.blankPh()});it.ph[ix(phOf(t))]=cellFrom([t]);P.items.push(it)})}
   /* actions: rows marked as actions in a plan exported from here, plus open tasks due within 30 days */
   acts.forEach(function(t){var a=PR.newAction(t.item?(PR.findItem&&P.items.filter(function(m){return m.name===t.item})[0]||{}).id||"":"",P.phases[ix(phOf(t))].id);a.text=t.name;a.owner=t.owner;a.due=num(t.e)?t.e:null;a.status=t.status==="Done"?"Done":"Open";a.notes=t.notes;P.actions.push(a)});
-  P.log=P.log||[];P.log.push({id:PR.uid(),d:TODAY,by:"",text:"Imported "+leaves.length+" task"+(leaves.length===1?"":"s")+" from "+fileName+".",kind:"note"});
+  P.log=P.log||[];var lg=PR.newRec("log","","");lg.title="Imported "+leaves.length+" task"+(leaves.length===1?"":"s")+" from "+fileName+".";lg.status="Closed";P.log.push(lg);
   PR.fixShape({settings:PR.db.settings,projects:[P],log:[],assets:PR.db.assets||[],astops:PR.db.astops||[]});
   return P}
 I.build=function(a){var out=[];

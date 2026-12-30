@@ -446,7 +446,7 @@ body.drag .dropz{border-color:var(--accent);background:var(--sel);color:var(--in
 #meetBtn.rec{color:var(--late)}#meetBtn.rec::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--late)}#meetBtn{position:relative}
 .showb{margin-left:10px;display:inline-flex;gap:6px;align-items:center;vertical-align:top}
 .shp{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px 14px;padding-top:6px}.shp label{font-size:13px;display:flex;gap:6px;align-items:baseline}.shp small{color:var(--muted)}
-.meetbox{position:fixed;inset:0;z-index:150;background:var(--bg,var(--surface));display:flex;flex-direction:column;padding:16px 22px;gap:10px}.meetbox[hidden]{display:none}
+.meetbox{position:fixed;inset:0;z-index:65;background:var(--bg,var(--surface));display:flex;flex-direction:column;padding:16px 22px;gap:10px}.meetbox[hidden]{display:none}
 .mth{display:flex;align-items:center;gap:12px}.mth b{display:block;font-size:18px}.mth small{color:var(--muted)}.mth .grow,.mtf .grow{flex:1}#mtTime{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700}
 .dotrec{width:12px;height:12px;border-radius:50%;background:var(--late);animation:prpulse 1.4s ease-in-out infinite}@keyframes prpulse{50%{opacity:.25}}
 .mts{margin:0;font-size:13px;color:var(--muted)}.mts.warn{color:var(--late)}
@@ -488,3 +488,14 @@ html[lang="zh-CN"] #pBadge.man::after{content:"（手动）"}
 @media (max-width:1240px){.top .tb span.lb{display:none}.top .search{max-width:140px}}
 @media (max-width:480px){#themeBtn,#shareBtn,#scanBtn{display:none}.top #langBtn{padding-left:6px;padding-right:6px}}
 @media (max-width:1400px){.top .crumb{display:none}}
+/* release 2026.12.30: nothing cut off or outside a narrow screen */
+.grid td select[data-k="status"]{min-width:112px}
+.nn>*{min-width:0}
+@media (max-width:400px){.top .tb,.top .tb.ico,#menuBtn{min-width:31px;padding-left:4px;padding-right:4px}}
+@media (max-width:365px){.nn,.cards{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:345px){.top{flex-wrap:wrap}.top .grow{display:none}}
+.ptabs{max-width:100%;flex-wrap:wrap}
+@media (min-width:701px) and (max-width:1100px){.rg{max-width:100%}#regCtl{flex-wrap:wrap}}
+@media (max-width:640px){#themeBtn,#shareBtn,#scanBtn{display:none}}
+@media (min-width:481px) and (max-width:640px){.top{gap:2px}.top .sep{display:none}}
+@media (min-width:901px) and (max-width:1240px){.top .search{max-width:130px}}

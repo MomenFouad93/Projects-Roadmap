@@ -2,7 +2,7 @@
    BUILD must equal "version" in version.json and the version in sw.js (tools/bump.js sets all three). */
 (function(){
 "use strict";
-var BUILD="2026.12.29.1";
+var BUILD="2026.12.30.1";
 var PR=window.PR=window.PR||{};PR.build=BUILD;
 var KEY="pr-docs-update-tries",last=Date.now(),pending=null,reg=null,bar=null,hadCtrl=false,reloading=false;
 ["pointerdown","keydown","wheel","touchstart"].forEach(function(t){addEventListener(t,function(){last=Date.now()},{passive:true,capture:true})});
@@ -43,7 +43,8 @@ function label(){var e=document.getElementById("verLbl");if(e)e.textContent="Ver
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",label);else label();
 PR.registerSW=function(){
   if(!("serviceWorker" in navigator)||!(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){PR.checkUpdate();return}
-  hadCtrl=!!navigator.serviceWorker.controller;
+  /* the main app's worker also covers the folders under it: being controlled by that one is still a first visit here */
+  var ctl=navigator.serviceWorker.controller;hadCtrl=!!ctl&&ctl.scriptURL===new URL("sw.js",location.href).href;
   navigator.serviceWorker.addEventListener("controllerchange",function(){
     if(!hadCtrl){hadCtrl=true;return}/* first install: nothing old on screen */
     if(reloading)return;var v=pending||"sw";if(idle()&&tries(v)<2){addTry(v);reloadNow()}else{pending=pending||v;showBar()}});

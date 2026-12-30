@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var PR=window.PR,Y=PR.sync,ST=PR.store={fh:null,fileName:"",dirty:false,saving:false,lastSaved:null,needPerm:false,conflict:false,ver:0,sinceSave:0,hasDraft:false,
-  BR:null,W:null,readOnly:false,oldWriter:false,writeErr:"",readErr:0,lastBy:"",lastAt:null};
+  BR:null,W:null,WM:"",PV:{},marks:[],readOnly:false,oldWriter:false,writeErr:"",readErr:0,lastBy:"",lastAt:null};
 ST.fsa=!!(window.showSaveFilePicker&&window.showOpenFilePicker);
 ST.onchange=function(){};
 ST.onRemote=function(){return true};   /* set by main.js: puts a merged database on screen; returns false while the user is busy */
@@ -33,7 +33,7 @@ ST.status=function(){
 var draftTimer=null;
 ST.touch=function(){ST.ver++;ST.dirty=true;ST.sinceSave=0;emit();clearTimeout(draftTimer);draftTimer=setTimeout(ST.saveDraft,700)};
 ST.saveDraft=function(){try{return ST.kvSet("draft",{at:Date.now(),json:JSON.stringify(PR.db),dirty:ST.dirty,file:ST.fileName}).then(function(){ST.hasDraft=true})}catch(e){}};
-function saveBases(){ST.kvSet("bases",{file:ST.fileName,BR:ST.BR,W:ST.W})}
+function saveBases(){ST.kvSet("bases",{file:ST.fileName,BR:ST.BR,W:ST.W,WM:ST.WM,PV:ST.PV})}
 
 async function perm(request){
   if(!ST.fh)return "none";if(!ST.fh.queryPermission)return "granted";var o={mode:"readwrite"};
@@ -47,17 +47,24 @@ function lastSaver(db){var l=db.log||[],e=l[l.length-1];ST.lastBy=e?e.by:"";ST.l
 
 /* the base used for each record: what the file held when we last read or wrote it.
    If the file still holds the value from before our last write, our write was lost (for example a sync clash), so our change is kept. */
-function effBase(T){var BR=ST.BR||{},W=ST.W;if(!W)return BR;
+function effBase(T,marks){var BR=ST.BR||{},W=ST.W;if(!W)return BR;
+  /* every save leaves its own mark in the file (Settings, saveMarks). A file that carries marks but not ours was written over our save. */
   /* our write carried new activity-log entries; if the file has none of them, our write never arrived (a sync clash), so our changes are still ours to keep.
      otherwise the other person saw our write, and anything they removed since was removed on purpose */
-  var mine=Object.keys(W).filter(function(k){return k.indexOf("L:")===0&&!(k in BR)}),lost=mine.length>0&&mine.every(function(k){return !(k in T)});
-  if(!lost)return W;var b={};Object.keys(Object.assign({},BR,W,T)).forEach(function(k){var v=(T[k]===BR[k]&&W[k]!==BR[k])?BR[k]:W[k];if(v!=null)b[k]=v});return b}
+  var mine=Object.keys(W).filter(function(k){return k.indexOf("L:")===0&&!(k in BR)}),lost=ST.WM&&marks&&marks.length?marks.indexOf(ST.WM)<0:mine.length>0&&mine.every(function(k){return !(k in T)});
+  if(!lost)return W;
+  /* the file holds a value we had there earlier (the last read, or one of our own saves since): nobody else touched that record, only our newer save is missing */
+  var b={},PV=ST.PV||{},z=function(x){return x==null?null:x};Object.keys(Object.assign({},BR,W,T)).forEach(function(k){var t=z(T[k]),v=t!==z(W[k])&&(t===z(BR[k])||(PV[k]||[]).indexOf(t)>=0)?t:z(W[k]);if(v!=null)b[k]=v});return b}
+/* remember what our own earlier saves held, for each record the new save changes */
+function keepOld(W2){var W=ST.W;if(!W)return;Object.keys(Object.assign({},W,W2)).forEach(function(k){if(W[k]===W2[k])return;var v=W[k]==null?null:W[k],a=ST.PV[k]||(ST.PV[k]=[]);if(a.indexOf(v)<0)a.push(v);if(a.length>30)a.shift()})}
 /* merge the file's content into the screen. union:true when there is no shared history (merging another file by hand) */
-ST.mergeIn=function(r,o){o=o||{};var T=Y.flat(r.db),M=Y.flat(PR.db),B=o.union?{}:effBase(T),res=Y.merge(B,M,T);
+ST.mergeIn=function(r,o){o=o||{};var T=Y.flat(r.db),M=Y.flat(PR.db),B=o.union?{}:effBase(T,r.marks),res=Y.merge(B,M,T);
   var db=Y.unflat(res.map,PR.db),theyChanged=Y.diff(B,T).length,same=Y.same(res.map,M);
-  if(!o.union){ST.BR=T;ST.W=T;lastSaver(r.db);saveBases()}
+  if(!o.union){ST.BR=T;ST.W=T;ST.WM="";ST.PV={};lastSaver(r.db);saveBases()}
   return {db:db,clash:res.clash,changed:!same,theyChanged:theyChanged,dirty:!Y.same(res.map,T),map:res.map}};
-async function readNow(f){var buf=await f.arrayBuffer();return PR.xlsx.parse(buf)}
+async function readNow(f){var r=await PR.xlsx.parse(await f.arrayBuffer());ST.marks=r.marks||[];return r}
+/* is what lies in the file what we just wrote? (a colleague can save in the same second) */
+async function sameBytes(f,blob){if(f.size!==blob.size)return false;var a=new Uint8Array(await f.arrayBuffer()),b=new Uint8Array(await blob.arrayBuffer());for(var i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true}
 /* check the file; if someone else changed it, merge. returns "same", "merged", "busy", "error", "newer" or "old" */
 ST.pull=async function(f,interactive){
   var r;try{r=await readNow(f)}catch(e){ST.readErr++;ST.lastReadError=e;console.warn("read failed",e);if(ST.readErr>=3)emit();return "error"}ST.readErr=0;
@@ -84,16 +91,16 @@ ST.save=async function(opts){
         if(!opts.interactive){ST.saving=false;emit();return false}
         var h=await window.showSaveFilePicker({suggestedName:ST.fileName||safeName(),types:[{description:"Excel workbook",accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx"]}}]});
         ST.fh=h;ST.fileName=h.name;ST.needPerm=false;ST.conflict=false;ST.kvSet("fh",h);ST.lastMod=null;
-        try{var fx=await h.getFile();if(fx.size>0){var rx=await readNow(fx);if(rx&&rx.format==="master"){ST.BR=null;ST.W=null;var mm=ST.mergeIn(rx,{union:true});PR.setDbKeep(mm.db);ST.BR=Y.flat(rx.db);ST.W=ST.BR}}else fresh=true}catch(e){fresh=true}}
+        try{var fx=await h.getFile();if(fx.size>0){var rx=await readNow(fx);if(rx&&rx.format==="master"){ST.BR=null;ST.W=null;var mm=ST.mergeIn(rx,{union:true});PR.setDbKeep(mm.db);ST.BR=Y.flat(rx.db);ST.W=ST.BR;ST.WM="";ST.PV={}}}else fresh=true}catch(e){fresh=true}}
       else{var p=await perm(!!opts.interactive);if(p!=="granted"){ST.needPerm=true;ST.saving=false;emit();return false}
         var f0=await ST.fh.getFile();
         if(changed(f0)){ST.saving=false;var pr=await ST.pull(f0,!!opts.interactive);ST.saving=true;
           if(pr==="busy"||pr==="error"||pr==="newer"||pr==="old"){ST.saving=false;emit();if(opts.interactive&&pr==="error")throw new Error("The shared file could not be read just now (it may still be syncing). Try again in a moment.");if(opts.interactive&&pr==="busy")throw new Error("Close the open dialog first; a colleague saved meanwhile and their changes are merged before saving.");return false}}}
-      var blob=await PR.xlsx.write(PR.db),ver=ST.ver;
+      var wm=PR.uid(),marks=(ST.marks||[]).concat(wm).slice(-200),ver=ST.ver,flatW=Y.flat(PR.db),blob=await PR.xlsx.write(PR.db,marks);
       try{var w=await ST.fh.createWritable();await w.write(blob);await w.close()}
       catch(e){if(e&&e.name==="AbortError")throw e;ST.writeErr=(e&&e.name==="NoModificationAllowedError"||/lock|in use|busy|modif/i.test(e&&e.message||""))?"The file is locked. If it is open in Excel on this computer, close it there.":(e&&e.message)||String(e);ST.saving=false;ST.sinceSave=0;emit();if(opts.interactive)throw new Error(ST.writeErr);return false}
-      var f=await ST.fh.getFile();mark(f);ST.fileName=ST.fh.name;ST.needPerm=false;ST.conflict=false;ST.writeErr="";
-      ST.W=Y.flat(PR.db);if(fresh||!ST.BR)ST.BR=ST.W;saveBases();lastSaver(PR.db)}
+      var f=await ST.fh.getFile();if(await sameBytes(f,blob).catch(function(){return true}))mark(f);else{ST.lastMod=null;ST.lastSize=null}/* someone wrote over it: the next check reads and merges it */ST.marks=marks;ST.fileName=ST.fh.name;ST.needPerm=false;ST.conflict=false;ST.writeErr="";
+      keepOld(flatW);ST.W=flatW;ST.WM=wm;if(fresh||!ST.BR)ST.BR=ST.W;saveBases();lastSaver(PR.db)}
     else{if(!opts.interactive){ST.saving=false;emit();return false}var blob2=await PR.xlsx.write(PR.db);download(blob2,ST.fileName||safeName());ST.fileName=ST.fileName||safeName()}
     ST.saving=false;ST.lastSaved=Date.now();if(ver===undefined||ver===ST.ver){ST.dirty=false}ST.sinceSave=0;ST.saveDraft();emit();return true}
   catch(e){ST.saving=false;emit();if(e&&e.name==="AbortError")return false;ST.lastError=e;throw e}};
@@ -103,14 +110,14 @@ ST.openPicker=async function(){
   return ST.attach(hs[0])};
 ST.attach=async function(h){var f=await h.getFile();ST.lastPicked=f;var r=await readNow(f);
   ST.fh=h;ST.fileName=h.name;mark(f);ST.needPerm=false;ST.conflict=false;ST.oldWriter=false;ST.readOnly=r.fv>PR.FORMAT;ST.writeErr="";ST.kvSet("fh",h);
-  ST.BR=Y.flat(r.db);ST.W=ST.BR;saveBases();lastSaver(r.db);return r};
-ST.readHandle=async function(){var f=await ST.fh.getFile(),r=await readNow(f);mark(f);ST.BR=Y.flat(r.db);ST.W=ST.BR;ST.oldWriter=false;ST.readOnly=r.fv>PR.FORMAT;saveBases();lastSaver(r.db);return r};
-ST.detach=function(){ST.fh=null;ST.fileName="";ST.needPerm=false;ST.conflict=false;ST.oldWriter=false;ST.readOnly=false;ST.writeErr="";ST.BR=null;ST.W=null;ST.kvDel("fh");ST.kvDel("bases");emit()};
+  ST.BR=Y.flat(r.db);ST.W=ST.BR;ST.WM="";ST.PV={};saveBases();lastSaver(r.db);return r};
+ST.readHandle=async function(){var f=await ST.fh.getFile(),r=await readNow(f);mark(f);ST.BR=Y.flat(r.db);ST.W=ST.BR;ST.WM="";ST.PV={};ST.oldWriter=false;ST.readOnly=r.fv>PR.FORMAT;saveBases();lastSaver(r.db);return r};
+ST.detach=function(){ST.fh=null;ST.fileName="";ST.needPerm=false;ST.conflict=false;ST.oldWriter=false;ST.readOnly=false;ST.writeErr="";ST.BR=null;ST.W=null;ST.WM="";ST.PV={};ST.marks=[];ST.kvDel("fh");ST.kvDel("bases");emit()};
 
 /* page start: bring back the last file (if the browser still allows it) and the local draft */
 ST.init=async function(){
   var h=await ST.kvGet("fh"),d=await ST.kvGet("draft"),b=await ST.kvGet("bases");ST.hasDraft=!!d;var out={draft:d||null,handle:h||null,file:null};
-  if(h&&ST.fsa){ST.fh=h;ST.fileName=h.name;if(b&&b.file===h.name){ST.BR=b.BR;ST.W=b.W}
+  if(h&&ST.fsa){ST.fh=h;ST.fileName=h.name;if(b&&b.file===h.name){ST.BR=b.BR;ST.W=b.W;ST.WM=b.WM||"";ST.PV=b.PV||{}}
     try{var p=await perm(false);
       if(p==="granted"){var f=await h.getFile();out.file=await readNow(f);out.f=f}
       else ST.needPerm=true}catch(e){ST.fh=null;ST.fileName="";out.handle=null}}

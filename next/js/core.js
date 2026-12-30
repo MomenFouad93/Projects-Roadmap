@@ -28,15 +28,25 @@ Object.defineProperty(window,"TODAY",{get:function(){return PR._today},configura
 PR.monthStart=function(n){var d=dt(n);return Math.round(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/864e5)};
 PR.monthEnd=function(n){var d=dt(n);return Math.round(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)/864e5)+1};
 PR.mondayOf=function(n){return n-((dt(n).getUTCDay()+6)%7)};
+/* the days the Excel file can hold and the app reads back (1954 to 2119) */
+PR.dayOk=function(n){return num(n)&&n>-5569&&n<54431};
+/* a number typed or read as text: 1,250,000 and Arabic digits count too. Anything else stays the text it was */
+PR.toNum=function(v){if(num(v))return isFinite(v)?v:"";var s=String(v==null?"":v).trim(),t=s.replace(/[\u0660-\u0669]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[\u06f0-\u06f9]/g,function(d){return d.charCodeAt(0)-1776}).replace(/\u066b/g,".").replace(/[,\u066c]/g,"");
+  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(t)&&isFinite(+t)?+t:s};
+/* "QA, Production" -> two teams; a known team whose own name has a comma or semicolon stays one team */
+PR.splitTeams=function(v,known){var s=String(v==null?"":v),keep=[];
+  (known||[]).filter(function(t){return /[,;]/.test(t)}).sort(function(a,b){return b.length-a.length}).forEach(function(t){
+    s=s.replace(new RegExp("(^|[,;])\\s*"+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*(?=$|[,;])","g"),function(_,a){keep.push(t);return a+"\u0001"+(keep.length-1)})});
+  return s.split(/[,;]/).map(function(x){x=x.trim();return x.charAt(0)==="\u0001"?keep[+x.slice(1)]:x}).filter(Boolean)};
 /* read a date typed in Excel or the app. Real dates only: 31/02 is rejected, not rolled over. */
 PR.parseDate=function(v,warn,where){
   if(v===""||v==null)return null;
-  if(typeof v==="number"){if(v>20000&&v<80000)return Math.round(v)-25569;if(warn)warn.push(where+": "+v+" is not a date.");return null}
+  if(typeof v==="number"){if(v>20000&&v<80000)return Math.floor(v+1e-6)-25569;/* a time of day never moves the date */if(warn)warn.push(where+": "+v+" is not a date.");return null}
   var s=String(v).trim(),m,got=null;
   var mk=function(y,mo,d){var t=Date.UTC(y,mo-1,d),x=new Date(t);return (x.getUTCMonth()===mo-1&&x.getUTCDate()===d)?Math.round(t/864e5):null};
   if((m=/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/.exec(s))){var y=+m[3];if(y<100)y+=2000;got=mk(y,+m[2],+m[1])}
   else if((m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s)))got=mk(+m[1],+m[2],+m[3]);
-  if(got!=null)return got;
+  if(got!=null&&PR.dayOk(got))return got;
   if(warn)warn.push(where+': "'+s+'" is not a valid date, so it is left out. Type it as a real date.');return null};
 
 /* ---------- settings, phase library, factories ---------- */
@@ -112,6 +122,8 @@ PR.fixShape=function(db){
     P.actions.forEach(function(a){if(a.phase==null)a.phase="";if(a.notes==null)a.notes=""});
     P.items.forEach(function(it){it.ph=it.ph||[];while(it.ph.length<P.phases.length)it.ph.push(PR.blankPh());it.ph.length=P.phases.length;it.cf=it.cf||{};
       it.stops=(it.stops||[]).filter(function(x){return aid[x]});it.ph.forEach(function(p){p.teams=p.teams||[];if(p.link&&!(p.link.m&&p.link.p))p.link=null})})});
+  /* dates the Excel file cannot hold (a shift by millions of days) would freeze the timeline */
+  db.projects.forEach(function(P){P.items.forEach(function(it){it.ph.forEach(function(p){if(num(p.s)&&!PR.dayOk(p.s)||num(p.e)&&!PR.dayOk(p.e))p.s=p.e=null;if(num(p.bs)&&!PR.dayOk(p.bs)||num(p.be)&&!PR.dayOk(p.be))p.bs=p.be=null});if(num(it.stopFrom)&&!PR.dayOk(it.stopFrom))it.stopFrom=null;if(num(it.stopTo)&&!PR.dayOk(it.stopTo))it.stopTo=null})});
   var tl={},co={};db.projects.forEach(function(P){P.items.forEach(function(it){it.ph.forEach(function(p){p.teams.forEach(function(t){tl[t]=1});if(p.co)co[p.co]=1})})});
   Object.keys(tl).forEach(function(t){if(S.teams.indexOf(t)<0)S.teams.push(t)});Object.keys(co).forEach(function(c){if(S.companies.indexOf(c)<0)S.companies.push(c)});
   return db};

@@ -223,7 +223,7 @@ PR.setPhaseField=function(p,k,v){
     if(k==="s"){p.s=d;if(d==null)p.e=null;else if(!num(p.e)||p.e<d)p.e=d}
     else{if(d==null)p.e=num(p.s)?p.s:null;else if(!num(p.s))p.s=d,p.e=d;else p.e=Math.max(d,p.s)}}
   else if(k==="pct"){var n=v===""?null:Math.max(0,Math.min(100,Math.round(+v)));p.pct=isNaN(n)?null:n}
-  else if(k==="teams")p.teams=String(v).split(/[,;]/).map(function(x){return x.trim()}).filter(Boolean);
+  else if(k==="teams")p.teams=PR.splitTeams(v,PR.db.settings.teams);
   else p[k]=v};
 
 /* ---------- actions ---------- */

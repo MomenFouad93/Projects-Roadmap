@@ -22,7 +22,7 @@ D.connect=async function(){
       if(fh&&f&&f.size>0){if(!PR.db.projects.length||!ST.dirty||await PR.confirm("This folder already holds a master file ("+MASTER+"). Open it and replace what is on screen?","Open it",true)){var r=await ST.attach(fh);PR.afterLoad(r,fh.name)}else{D.keepOut=true;PR.toast("That file was left as it is. Use Save in the File menu to choose where to keep the projects on screen.")}}
       else await D.makeMaster()}}catch(e){PR.toast("The folder is connected, but the master file could not be set up: "+(e&&e.message||e),"err")}
   await D.ensureFolders();var n=await D.scan(true);PR.renderAll();
-  PR.toast("Folder connected: "+h.name+". Each project has its own subfolder there."+(n?" Read "+n+" file"+(n>1?"s":"")+".":" Put PDFs or Excel files in a project's folder, then press Refresh."));return true};
+  if(!D.keepOut)PR.toast("Folder connected: "+h.name+". Each project has its own subfolder there."+(n?" Read "+n+" file"+(n>1?"s":"")+".":" Put PDFs or Excel files in a project's folder, then press Refresh."));return true};
 var making=false;
 D.makeMaster=async function(){if(making||ST.fh||!D.ws||D.keepOut||!PR.db.projects.length)return;making=true;
   try{var had=null;try{had=await(await D.ws.getFileHandle(MASTER)).getFile()}catch(e){if(!e||e.name!=="NotFoundError"){making=false;return}}
@@ -92,7 +92,7 @@ D.read=async function(file){var name=file.name,ext=(/\.([a-z0-9]+)$/i.exec(name)
     out.text=txt.join("\n");return out}
   if(ext==="docx"){buf=await file.arrayBuffer();var zip=await JSZip.loadAsync(buf),x=zip.file("word/document.xml");if(!x)throw new Error("not a Word .docx file");var xml=await x.async("string");
     out.text=xml.replace(/<w:tab\/>/g,"   ").replace(/<\/w:tc>/g,"   ").replace(/<\/w:p>|<w:br\/>|<\/w:tr>/g,"\n").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'");return out}
-  var t=await file.text();if(ext==="eml")t=t.replace(/=\r?\n/g,"").replace(/=([0-9A-F]{2})/g,function(m,h){return String.fromCharCode(parseInt(h,16))});
+  var t=await file.text();if(ext==="eml")t=t.replace(/=\r?\n/g,"").replace(/(?:=[0-9A-F]{2})+/g,function(m){try{return decodeURIComponent(m.replace(/=/g,"%"))}catch(e){return m.replace(/=([0-9A-F]{2})/g,function(_,h){return String.fromCharCode(parseInt(h,16))})}});
   out.text=(ext==="htm"||ext==="html"||(ext==="eml"&&/<html|<body|<div/i.test(t)))?htmlText(t):t;return out};
 
 /* ---------- finding dates, amounts, references ---------- */
@@ -156,7 +156,7 @@ D.rules=function(P,name,doc,mtime){var T=doc.text||"",lines=T.split(/\r?\n/).map
   /* price */
   if(total&&kind!=="Invoice"){var mis=cur0&&total.cur&&total.cur!==cur0,nowB=m&&num(m.budget)?m.budget:null;if(nowB==null||Math.round(nowB)!==Math.round(total.v))S.push({t:"set",field:"budget",value:total.v,cur:total.cur,on:total.sure&&!mis,why:total.line,warn:mis?"The file is in "+total.cur+" and the project works in "+cur0+". Convert before applying.":total.sure?"":"No clear total line; this is the best guess. Check the figure."})}
   if(total&&kind==="Invoice")S.push({t:"set",field:"spent",add:true,value:total.v,cur:total.cur,on:false,why:total.line,warn:"Adds this invoice to the amount spent."});
-  if(lead&&(!m||String(m.lead||"").toLowerCase()!==lead)&&/Quotation|Order confirmation|Purchase order/.test(kind))S.push({t:"set",field:"lead",value:lead,on:true,why:lm[0]});
+  if(lead&&(!m||String(m.notes||"").toLowerCase().indexOf(lead)<0)&&/Quotation|Order confirmation|Purchase order/.test(kind))S.push({t:"set",field:"lead",value:lead,on:true,why:lm[0]});
   if(valid!=null&&kind==="Quotation"&&valid>=TODAY-30)S.push({t:"action",text:"Quotation "+(ref||clip(name,40))+" expires: decide or ask for an extension",due:valid,on:valid>=TODAY});
   /* dates per phase, from lines that name a phase */
   var seen={},sched=kind==="Schedule"||kind==="Minutes"||kind==="Order confirmation";
@@ -174,7 +174,7 @@ D.rules=function(P,name,doc,mtime){var T=doc.text||"",lines=T.split(/\r?\n/).map
       if(n>=0&&(s1>=0||e1>=0)){hr=r;cn=n;cs=s1;ce=e1;cm=mc;cst=stc}}
     if(hr<0)return;var cell=function(v){if(typeof v==="number")return v>30000&&v<70000?Math.round(v)-25569:null;var d=D.findDates(String(v));return d.length?d[0].d:null};
     for(var r2=hr+1;r2<g.length;r2++){var row=g[r2],nmv=String(row[cn]==null?"":row[cn]);if(!nmv.trim())continue;var ph=phaseIn(P,nmv);if(!ph)continue;var s=cs>=0?cell(row[cs]):null,e=ce>=0?cell(row[ce]):null;if(s==null&&e==null)continue;if(s==null)s=e;if(e==null)e=s;if(e<s){var t0=s;s=e;e=t0}
-      var li=cm>=0?lineItem(P,String(row[cm]||"")):lineItem(P,nmv),mm=li?PR.findItem(P,li):m,key=(li||item)+"|"+ph.k,q=mm&&mm.ph[ph.k],stv=cst>=0?String(row[cst]||""):"",stn=/done|complete|finished|closed/i.test(stv)?"Done":/progress|ongoing|started/i.test(stv)?"In progress":"";
+      var li=cm>=0?lineItem(P,String(row[cm]||"")):lineItem(P,nmv),mm=li?PR.findItem(P,li):m,key=(li||item)+"|"+ph.k,q=mm&&mm.ph[ph.k],stv=cst>=0?String(row[cst]||""):"",stn=/not (yet )?start/i.test(stv)?"Not started":/\bnot\b|incomplete/i.test(stv)?"":/done|complete|finished|closed/i.test(stv)?"Done":/progress|ongoing|started/i.test(stv)?"In progress":"";
       if(q&&q.s===s&&q.e===e&&(!stn||q.status===stn))continue;for(var z=S.length-1;z>=0;z--)if(S[z].t==="phase"&&S[z].phase===P.phases[ph.k].id&&(S[z].item||item)===(li||item))S.splice(z,1);seen[key]=1;
       S.push({t:"phase",item:li||null,phase:P.phases[ph.k].id,s:s,e:e,status:stn||undefined,on:true,why:tb.name+", row "+(r2+1)+": "+row.filter(function(v){return v!==""}).map(function(v){return typeof v==="number"&&v>30000&&v<70000?PR.fmt(Math.round(v)-25569):v}).join(" | ")})}});
   /* controlled documents become rows in the Documents register */
@@ -199,7 +199,7 @@ var SYS="You read one business document for an equipment project planning tool i
   '{"t":"doc","type":"URS|FAT protocol|FAT report|SAT protocol|SAT report|IQ protocol|IQ report|OQ protocol|OQ report|PQ protocol|PQ report|DQ report|Other","title":"","ref":"","ver":"","status":"Draft|In review|Approved"}; '+
   '{"t":"action","text":"","due":"","owner":""} for something somebody must do; {"t":"risk","title":"","impact":<1-5>} for a problem or risk raised; {"t":"log","kind":"Note|Problem|Decision|Meeting|Call / email","title":""} for things worth remembering. At most 20 suggestions, most important first.';
 function ctxOf(P){return {today:PR.iso(TODAY),currency:PR.db.settings.currency||"",project:P.name,phases:P.phases.map(function(p){return {id:p.id,name:p.name,short:p.short}}),
-  items:P.items.map(function(m){var cur={};m.ph.forEach(function(q,k){if(num(q.s))cur[P.phases[k].id]=PR.iso(q.s)+"/"+PR.iso(q.e)+(q.status?" "+q.status:"")});return {id:m.id,name:m.name,vendor:m.vendor,budget:m.budget,spent:m.spent,leadTime:m.lead,replaces:m.out,dates:cur}})}}
+  items:P.items.map(function(m){var cur={};m.ph.forEach(function(q,k){if(num(q.s))cur[P.phases[k].id]=PR.iso(q.s)+"/"+PR.iso(q.e)+(q.status?" "+q.status:"")});return {id:m.id,name:m.name,vendor:m.vendor,budget:m.budget,spent:m.spent,notes:clip(m.notes,200),replaces:m.out,dates:cur}})}}
 function b64(buf){var u=new Uint8Array(buf),s="";for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
 D.aiCall=async function(cfg,userText,pdfBuf,sys){sys=sys||SYS;if(PR.lang==="zh"&&!/Simplified Chinese/.test(sys))sys+="\nWrite every human-readable text value (titles, summaries, notes, minutes) in Simplified Chinese. Keep JSON keys, dates and numbers as specified.";var prov=cfg.prov==="openai"?"openai":"anthropic",url=cfg.url||AIDEF[prov].url,model=cfg.model||AIDEF[prov].model,res,j,ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},90000);
   try{if(prov==="anthropic"){var content=[];if(pdfBuf)content.push({type:"document",source:{type:"base64",media_type:"application/pdf",data:b64(pdfBuf)}});content.push({type:"text",text:userText});
@@ -235,6 +235,7 @@ D.understand=async function(pid,file){var P=PR.findProject(pid),doc;try{doc=awai
 /* ---------- review and apply ---------- */
 function sLabel(P,s,m){var L=PR.L(P).toLowerCase(),k=s.phase?PR.findPhase(P,s.phase):-1,ph=k>=0?P.phases[k]:null,q=m&&k>=0?m.ph[k]:null,mn=function(v,c){return (c||PR.db.settings.currency||"")+" "+Math.round(v).toLocaleString("en-US")};
   if(s.t==="phase"){var now=q&&num(q.s)?" (now "+PR.fmt(q.s)+" to "+PR.fmtY(q.e)+(q.status?", "+q.status:"")+")":" (no dates yet)";return "<b>"+esc(ph?ph.name:"Phase")+"</b>: "+(s.s!=null?esc(PR.fmt(s.s)+" to "+PR.fmtY(s.e)):"")+(s.status?(s.s!=null?", ":"")+"status "+esc(s.status):"")+'<span class="sub">'+esc(now)+"</span>"}
+  if(s.t==="set"&&s.field==="lead")return "<b>Lead time</b>: add "+esc(s.value);
   if(s.t==="set"){var f={budget:"Budget",spent:"Spent",lead:"Lead time",vendor:"Vendor"}[s.field],isM=s.field==="budget"||s.field==="spent",nowv=m?m[s.field]:"";return "<b>"+f+"</b>: "+(s.add?"add ":"set to ")+esc(isM?mn(s.value,s.cur):s.value)+'<span class="sub"> (now '+esc(nowv===""||nowv==null?"empty":isM&&num(nowv)?mn(nowv):nowv)+")</span>"}
   if(s.t==="doc")return "<b>Documents</b>: "+(s.doc?"update ":"add ")+esc(s.type)+" “"+esc(s.title)+"”"+(s.ref?", no. "+esc(s.ref):"")+(s.ver?", version "+esc(s.ver):"")+", status "+esc(s.status);
   if(s.t==="action")return "<b>Action</b>: "+esc(s.text)+(s.due!=null?", due "+esc(PR.fmtY(s.due)):"")+(s.owner?", owner "+esc(s.owner):"");
@@ -256,7 +257,7 @@ D.apply=function(pid,id,list,picked){var P=PR.findProject(pid),r=P&&PR.findRec(P
   list.forEach(function(s){var m=PR.findItem(P,s.item||picked),iid=m?m.id:"";
     if(s.t==="phase"){var k=PR.findPhase(P,s.phase);if(!m||k<0)return;var q=m.ph[k];if(s.s!=null&&s.e!=null){q.s=s.s;q.e=s.e}if(s.status)q.status=s.status;if(s.status==="Done")q.pct=100;if(s.ref&&!q.ref)q.ref=s.ref;n++}
     else if(s.t==="set"){if(!m||["budget","spent","lead","vendor"].indexOf(s.field)<0)return;/* the list comes back from the Excel file: only these fields may be set */
-      if((s.field==="budget"||s.field==="spent")&&!num(s.value))return;if(s.field==="budget"||s.field==="spent"){var old=num(m[s.field])?m[s.field]:0;m[s.field]=s.add?old+s.value:s.value;if(s.field==="budget"&&old&&Math.round(old)!==Math.round(s.value)){var lg=PR.newRec("log",iid,"");lg.kind="Note";lg.title="Budget of "+m.name+" changed from "+PR.money(old)+" to "+PR.money(s.value)+" (file: "+r.name+")";lg.status="Closed";P.log.push(lg)}}else m[s.field]=clip(String(s.value),200);n++}
+      if((s.field==="budget"||s.field==="spent")&&!num(s.value))return;if(s.field==="budget"||s.field==="spent"){var old=num(m[s.field])?m[s.field]:0;m[s.field]=s.add?old+s.value:s.value;if(s.field==="budget"&&old&&Math.round(old)!==Math.round(s.value)){var lg=PR.newRec("log",iid,"");lg.kind="Note";lg.title="Budget of "+m.name+" changed from "+PR.money(old)+" to "+PR.money(s.value)+" (file: "+r.name+")";lg.status="Closed";P.log.push(lg)}}else if(s.field==="lead"){/* "Lead" of a machine is a person; a delivery time goes into its notes */var lt="Lead time: "+clip(String(s.value),60);if(String(m.notes||"").indexOf(lt)<0)m.notes=(m.notes?m.notes+"\n":"")+lt}else m[s.field]=clip(String(s.value),200);n++}
     else if(s.t==="doc"){var d=s.doc?PR.findRec(P,"docs",s.doc):null;if(!d){d=PR.newRec("docs",iid,s.phase||"");d.type=s.type;d.title=s.title;P.docs.push(d)}if(s.ref)d.ref=s.ref;if(s.ver)d.ver=s.ver;if(s.status)d.status=s.status;d.notes=(d.notes?d.notes+" ":"")+"File: "+r.name;n++}
     else if(s.t==="action"){var a=PR.newRec("actions",iid,"");a.text=s.text;a.due=s.due==null?null:s.due;a.owner=s.owner||"";P.actions.push(a);n++}
     else if(s.t==="risk"){var rk=PR.newRec("risks",iid,"");rk.kind="Issue";rk.title=s.title;rk.impact=num(+s.impact)?Math.max(1,Math.min(5,Math.round(+s.impact)||3)):3;rk.prob=null;P.risks.push(rk);n++}

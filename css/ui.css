@@ -315,3 +315,10 @@ body{padding-top:var(--sh)}
 body.presenting #suite-bar{display:none}
 body.presenting{padding-top:0}
 @media print{body{padding-top:0!important}}
+/* release 2026.12.30: nothing cut off or outside a narrow screen */
+.grid td select[data-k="status"]{min-width:112px}
+.nn>*{min-width:0}
+@media (max-width:365px){.top .tb,.top .tb.ico,#menuBtn{min-width:31px;padding-left:4px;padding-right:4px}}
+@media (max-width:365px){.nn,.cards{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:345px){.top{flex-wrap:wrap}.top .grow{display:none}}
+.grid.acts select[data-k="item"]{min-width:140px}.grid.acts input[data-k="text"]{min-width:200px}

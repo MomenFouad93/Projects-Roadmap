@@ -16,7 +16,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 document.documentElement.lang=lang==="zh"?"zh-CN":"en";
 if(lang!=="zh")return;
 
-var Z=window.PR_ZH||{exact:{},tpl:[]},EX=Z.exact,cache=new Map(),LEX={};Object.keys(EX).forEach(function(k){var l=k.toLowerCase();if(LEX[l]==null)LEX[l]=EX[k]});
+var Z=window.PR_ZH||{exact:{},tpl:[]},EX=Z.exact,cache=new Map(),LEX={};Object.keys(EX).forEach(function(k){var l=k.toLowerCase();if(LEX[l]==null)LEX[l]=EX[k]});delete LEX.sat;/* SAT is site acceptance testing, not Saturday */
 var normS=function(s){return s.replace(/\s+/g," ").trim()};
 /* templates: "Imported {0} projects" -> regex; the Chinese side may reorder {0} {1} */
 var TP=(Z.tpl||[]).map(function(p){var src=normS(p[0]),parts=src.split(/(\{\d+\})/),ids=[],re="",lit="";
