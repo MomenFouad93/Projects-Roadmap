@@ -27,7 +27,7 @@ The team version lives in `team/` (its own link, service worker, cache and versi
 
 The Docs version lives in `ai/`: project folders, document reading, meetings, year showcase, **Import plan** (any Excel plan layout, sized and split into projects, reviewed before import), **Export plan** (plain Excel that imports back) and an **English / Chinese** switch (`ai/js/i18n.js` translates the screen, prints and PowerPoint exports from `ai/js/i18n-zh.js`; the master Excel file stays the same).
 
-Since release 2026.12.31.1 the main app (this folder) runs the Next code: File menu, four tabs per project, management summary, workload, phone screens, folders, meetings, plan import and English / Chinese. It keeps its own storage (`project-roadmap-app`), so work saved by the older main app opens as before; projects made in `next/` can be copied in (File menu, Copy from another version). The older main app is the git tag `classic-2026.12.30.1`.
+Since release 2026.12.31.2 the main app (this folder) runs the Next code: File menu, four tabs per project, management summary, workload, phone screens, folders, meetings, plan import and English / Chinese. It keeps its own storage (`project-roadmap-app`), so work saved by the older main app opens as before; projects made in `next/` can be copied in (File menu, Copy from another version). The older main app is the git tag `classic-2026.12.30.1`.
 
 **Large or small project** (`js/kind.js`): New project shows both types and five questions. One yes to qualification, change control or QA approval, or equipment bought with a URS or FAT means large. A line stop over one day and long or many-department work count only together. Project info changes the type later without losing data.
 

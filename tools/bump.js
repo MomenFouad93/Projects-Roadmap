@@ -6,4 +6,6 @@ var only=process.argv.slice(3).map(function(x){return x==="main"?"":x.replace(/\
 (only.length?only:["","team/","ai/"]).forEach(function(d){
   var f=path.join(root,d,"sw.js");fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace(/var VERSION="[^"]*"/,'var VERSION="'+v+'"'));
   f=path.join(root,d,"js/update.js");fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace(/var BUILD="[^"]*"/,'var BUILD="'+v+'"'));
+  /* ?v= on every script and style: a browser that still holds yesterday's files (GitHub allows 10 minutes) never mixes them with new ones */
+  f=path.join(root,d,"index.html");fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace(/(\.(?:js|css)\?v=)[^"]*"/g,"$1"+v+'"'));
   fs.writeFileSync(path.join(root,d,"version.json"),JSON.stringify({version:v})+"\n");console.log("set",d||"main",v)});
