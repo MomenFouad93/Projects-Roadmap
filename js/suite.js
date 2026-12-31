@@ -1,2 +1,2 @@
-/* Cairo Digital Plant suite bar settings (suite-bar.js). English only, so the bar shows no language button; the version pill is the app build (same string as version.json). */
-window.SUITE={app:"Project Roadmap",version:function(){return (window.PR&&PR.build)||""},langs:["en"],getLang:function(){return "en"}};
+/* Cairo Digital Plant suite bar settings (suite-bar.js). The bar holds the language button (English / Chinese); the version pill is the app build (same string as version.json). */
+window.SUITE={app:{en:"Project Roadmap",zh:"项目路线图"},version:function(){return (window.PR&&PR.build)||""},langs:["en","zh"],getLang:function(){return (window.PR&&PR.lang)||"en"},setLang:function(l){if(window.PR&&PR.i18n&&l!==PR.lang)PR.i18n.set(l)}};

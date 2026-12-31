@@ -127,7 +127,9 @@ function projectSlides(P,opts,out){
   S.forEach(function(s){s.label=lbl;s.P=P});return S}
 
 /* the whole deck: opts = {projects:[ids], parts:{...}, items:{projectId:[itemIds]}, hide:{stage:true}} */
+PR.SL={R:R,T:T,Ln:Ln,Dm:Dm,Star:Star,Ell:Ell,cut:cut,SW:SW,SH:SH};
 PR.buildSlides=function(opts){
+  if(opts.deck)return opts.deck;
   var saved=st.hide;st.hide=opts.hide||{};
   try{
     var Ps=opts.projects.map(PR.findProject).filter(Boolean),S=[];Ps.forEach(PR.derive);

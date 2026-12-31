@@ -2,13 +2,14 @@
 (function(){
 "use strict";
 var PR=window.PR,$=PR.$,$$=PR.$$,esc=PR.esc,num=PR.num,fmt=PR.fmt,fmtY=PR.fmtY,fmtP=PR.fmtP,MON=PR.MON,dt=PR.dt;
-var st=PR.st={view:"gantt",projId:null,hide:{},ppd:5,area:"All",collapsed:{},empty:false,open:null,focus:null,actDone:false,table:null};
+var st=PR.st={view:"gantt",projId:null,hide:{},ppd:5,area:"All",collapsed:{},empty:false,open:null,focus:null,actDone:false,table:null,links:true,hl:null};
+PR.isReg=function(v){return PR.REGS.indexOf(v)>=0};
 PR.P=function(){return PR.db&&PR.findProject(st.projId)};
 PR.shown=function(P,i){return !st.hide[(P.phases[i].stage||"").toLowerCase()]};
 function shown(P,i){return PR.shown(P,i)}
 function items(P){return P.items.filter(function(m){return st.area==="All"||m.area===st.area})}
 PR.visibleItems=items;
-function dur(a,b){var d=b-a+1;return d+(d===1?" day":" days")}
+function dur(a,b){var d=PR.cal.durN(a,b);return d+(d===1?" day":" days")}
 var STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><polygon fill="#F55B41" points="12,0 14.3,6.5 20.5,3.5 17.5,9.7 24,12 17.5,14.3 20.5,20.5 14.3,17.5 12,24 9.7,17.5 3.5,20.5 6.5,14.3 0,12 6.5,9.7 3.5,3.5 9.7,6.5"/></svg>';
 
 /* ---------- timeline helpers ---------- */
@@ -23,11 +24,6 @@ PR.months=function(rg){var out=[],d=dt(rg.a),y=d.getUTCFullYear(),mo=d.getUTCMon
 var rangeOf=PR.rangeOf,months=PR.months;
 
 /* ---------- chrome: side list, header, ribbon ---------- */
-PR.health=function(P){var k=PR.kpi(P),od=0;P.actions.forEach(function(x){if(x.status!=="Done"&&num(x.due)&&x.due<TODAY)od++});
-  if(!P.items.some(function(m){return m.first!=null}))return {k:"none",t:"Not scheduled",tip:"No dates yet"};
-  if(k.del)return {k:"late",t:k.del+" late phase"+(k.del>1?"s":""),tip:"Late = a phase ended or should have started and is not done"};
-  if(od)return {k:"risk",t:"At risk",tip:od+" overdue action"+(od>1?"s":"")};
-  return {k:"ok",t:"On track",tip:"No late phases and no overdue actions"}};
 function renderSide(){
   var db=PR.db,h='<button class="sd go'+(st.view==="portfolio"?" on":"")+'" data-go="portfolio">'+PR.icon("grid",17)+'<span class="nm">All projects</span><i>'+db.projects.length+'</i></button><div class="sdh">Projects</div>';
   db.projects.forEach(function(P){var k=PR.kpi(P),pc=pctProject(P),hl=PR.health(P);
@@ -47,39 +43,27 @@ function gates(P){
 PR.renderHead=function(){
   var P=PR.P(),sty=PR.STY();document.body.dataset.style=sty;
   var brand=$("#brand"),bd=$("#pBadge"),gt=$("#gates"),cr=$("#crumb");
-  var viewName={gantt:"Gantt",matrix:"Phase matrix",stops:"Line stops",table:"Plan table",actions:"Actions"};
+  var viewName={brief:"Summary",gantt:"Gantt",matrix:"Phase matrix",stops:"Line stops",table:"Plan table",actions:"Actions",docs:"Documents",risks:"Risks and issues",changes:"Change control",punch:"Punch list",log:"Follow-up log",files:"Files",meet:"Meetings"};var rn=$("#ragNote");rn.hidden=true;
   if(!P||st.view==="portfolio"){var n=PR.db.projects.length;
     brand.innerHTML=sty==="servier"?STAR+"<b>SERVIER</b><i>moved by you</i>":"Portfolio";$("#pTitle").textContent="All projects";document.title="Project Roadmap";
     bd.hidden=true;gt.hidden=true;gt.innerHTML="";cr.innerHTML="<b>Portfolio</b>";
-    var tot=PR.db.projects.reduce(function(a,p){return a+p.items.length},0),del=PR.db.projects.reduce(function(a,p){return a+PR.kpi(p).del},0),oa=0;PR.db.projects.forEach(function(p){p.actions.forEach(function(x){if(x.status!=="Done")oa++})});
-    $("#pSub").textContent=n+" project"+(n===1?"":"s")+" and "+tot+" "+PR.db.settings.itemLabel.toLowerCase()+"s in one master file";
-    $("#kpis").innerHTML=[["Projects",n],[esc(PR.db.settings.itemLabel)+"s",tot],["Late phases",del,del?"red":""],["Open actions",oa]].map(kp).join("");$("#projHead").classList.add("flat");return}
+    $("#pSub").textContent=n+" project"+(n===1?"":"s")+" in one master file";$("#kpis").innerHTML="";$("#projHead").classList.add("flat");return}
   $("#projHead").classList.remove("flat");
   brand.innerHTML=sty==="servier"?STAR+"<b>SERVIER</b><i>moved by you</i>":esc(P.company||"Project");
   $("#pTitle").textContent=P.name;document.title=P.name+" | Project Roadmap";
-  var hl=PR.health(P);bd.className="badge "+hl.k;bd.textContent=hl.t;bd.title=hl.tip;bd.hidden=false;
+  var hl=PR.health(P);bd.className="badge "+hl.k+(hl.manual?" man":"");bd.textContent=hl.t;bd.title=hl.tip+"\nClick to set the project status and a comment.";bd.hidden=false;bd.setAttribute("role","button");bd.tabIndex=0;
+  if(P.ragNote){rn.hidden=false;rn.innerHTML='<b>Status note'+(num(P.ragAt)?" ("+fmt(P.ragAt)+")":"")+':</b> '+esc(P.ragNote)}
   cr.innerHTML='Portfolio<span>/</span>'+esc(P.name)+'<span>/</span><b>'+(viewName[st.view]||"")+'</b>';
   $("#pSub").textContent=[sty==="servier"?P.company:"",P.site,P.owner,P.updated!=null?"Updated "+fmtY(P.updated):""].filter(Boolean).join("  |  ");
-  var k=PR.kpi(P),pp=pctProject(P),it=[[esc(PR.db.settings.itemLabel)+"s",k.n],["Budget","EUR"===PR.db.settings.currency?"EUR "+Math.round(k.bud).toLocaleString("en-US"):PR.money(k.bud)]];
+  if(P.kind==="small"){var k0=PR.kpi(P),ol=P.log.filter(function(x){return !PR.isClosed("log",x)}).length,oa=P.actions.filter(function(x){return x.status!=="Done"}).length,pr=P.log.filter(function(x){return x.kind==="Problem"&&!PR.isClosed("log",x)}).length;
+    $("#kpis").innerHTML=[["Topics",k0.n],["Open log items",ol],["Open problems",pr,pr?"red":""],["Open actions",oa]].concat(k0.bud?[["Budget",PR.money(k0.bud)]]:[]).concat(k0.spent?[["Spent",PR.money(k0.spent)]]:[]).map(kp).join("");var g0=P.items.length?gates(P):"";gt.innerHTML=g0;gt.hidden=!g0;return}
+  var k=PR.kpi(P),pp=pctProject(P),it=[[esc(PR.L(P))+"s",k.n],["Budget","EUR"===PR.db.settings.currency?"EUR "+Math.round(k.bud).toLocaleString("en-US"):PR.money(k.bud)]];
   if(k.spent)it.push(["Spent",PR.money(k.spent)]);
   it.push(["Lines stopped now",k.stopNow,k.stopNow?"red":""],["Longest stop",k.longest?k.longest+" wks":"-"],["Next ready",k.next?fmt(k.next.ready):"-"]);
   if(pp!=null)it.push(["Time elapsed",pp+"%"]);if(k.del)it.push(["Late phases",k.del,"red"]);
   $("#kpis").innerHTML=it.map(kp).join("");
   var gh=P.items.length?gates(P):"";gt.innerHTML=gh;gt.hidden=!gh};
 function kp(x){return '<div class="'+(x[2]||"")+'"><span>'+x[0]+'</span><b>'+esc(x[1])+'</b></div>'}
-function seg(id,arr,cur,attr){return '<div class="rg"><div class="row1" id="'+id+'">'+arr.map(function(o){return '<button class="tb" data-'+attr+'="'+o[0]+'" aria-pressed="'+(String(cur)===String(o[0]))+'">'+o[1]+'</button>'}).join("")+'</div><div class="lbl">'+arguments[4]+'</div></div>'}
-PR.renderRibbon=function(){
-  var P=PR.P(),r=$("#ribbon");if(!P||st.view==="portfolio"){r.innerHTML="";r.hidden=true;return}
-  r.hidden=false;var L=PR.db.settings.itemLabel,h="";
-  h+=seg("viewCtl",[["gantt","Gantt"],["matrix","Phase matrix"],["stops","Line stops"],["table","Plan table"],["actions","Actions"]],st.view,"v","View");
-  var stages={};P.phases.forEach(function(p){stages[(p.stage||"Other")]=1});var sk=Object.keys(stages);
-  if(sk.length>1&&st.view!=="stops"&&st.view!=="actions")h+='<div class="rg"><div class="row1" id="stageCtl">'+sk.map(function(s){return '<button class="tb" data-s="'+esc(s.toLowerCase())+'" aria-pressed="'+!st.hide[s.toLowerCase()]+'" title="Show or hide this stage">'+esc(s)+'</button>'}).join("")+'</div><div class="lbl">Stages shown</div></div>';
-  if(st.view==="gantt")h+=seg("zoomCtl",[[2.2,"Quarters"],[5,"Weeks"],[11,"Days"]],st.ppd,"z","Timescale")+'<div class="rg"><div class="row1"><button class="tb" id="expAll">Expand all</button><button class="tb" id="colAll">Collapse all</button><button class="tb" id="emptyBtn" aria-pressed="'+st.empty+'" title="Show phases that have no dates yet">Unplanned</button></div><div class="lbl">Outline</div></div>';
-  var areas={};P.items.forEach(function(m){areas[m.area]=1});var ak=["All"].concat(Object.keys(areas).sort());if(ak.indexOf(st.area)<0)st.area="All";
-  if(ak.length>2)h+='<div class="rg"><div class="row1"><select id="areaSel" aria-label="Area filter">'+ak.map(function(a){return '<option value="'+esc(a)+'"'+(a===st.area?" selected":"")+'>'+(a==="All"?"All areas":esc(a))+'</option>'}).join("")+'</select></div><div class="lbl">Filter</div></div>';
-  h+='<div class="rg act push"><div class="row1"><button class="tb pri" id="addItem">+ Add '+esc(L.toLowerCase())+'</button><button class="tb" id="editPhases">Phases</button><button class="tb" id="editProj">Project info</button><button class="tb" id="presentBtn">&#9654; Present</button></div><div class="lbl">Edit</div></div>';
-  r.innerHTML=h};
-
 /* ---------- now / next ---------- */
 function renderNN(list){
   var nowL=[],nextL=[];
@@ -87,7 +71,7 @@ function renderNN(list){
     if(TODAY>=p.s&&TODAY<=p.e)nowL.push({P:P,m:m,i:i,d:"to "+fmt(p.e),k:p.e});else if(p.s>TODAY&&p.s<=TODAY+28)nextL.push({P:P,m:m,i:i,d:fmt(p.s),k:p.s})})})});
   nowL.sort(function(a,b){return a.k-b.k});nextL.sort(function(a,b){return a.k-b.k});
   var multi=list.length>1;
-  function li(x){var p=x.m.ph[x.i];return '<li data-proj="'+x.P.id+'" data-m="'+x.m.id+'" data-p="'+x.i+'" tabindex="0"><span class="d">'+x.d+'</span><span><i class="dot" style="background:#'+PR.pc(x.P,x.i)+'"></i> <b>'+esc(x.m.name)+'</b> · '+esc(x.P.phases[x.i].name)+(multi?' <span class="sub">('+esc(x.P.name)+')</span>':"")+'</span><span class="w">'+esc([p.exec,p.co].filter(Boolean).join(" · ")||"Who: not set")+(p.teams.length?" · "+esc(p.teams.join(", ")):"")+'</span></li>'}
+  function li(x){var p=x.m.ph[x.i];return '<li data-proj="'+x.P.id+'" data-m="'+x.m.id+'" data-p="'+x.i+'" tabindex="0"><span class="d">'+x.d+'</span><span><i class="dot" style="background:#'+PR.pc(x.P,x.i)+'"></i> <b>'+esc(x.m.name)+'</b> · <span>'+esc(x.P.phases[x.i].name)+'</span>'+(multi?' <span class="sub">('+esc(x.P.name)+')</span>':"")+'</span><span class="w">'+esc([p.exec,p.co].filter(Boolean).join(" · ")||"Who: not set")+(p.teams.length?" · "+esc(p.teams.join(", ")):"")+'</span></li>'}
   $("#nn").innerHTML='<section><h2>In progress today</h2>'+(nowL.length?'<ul>'+nowL.slice(0,6).map(li).join("")+'</ul>':'<div class="empty">Nothing in progress today.</div>')+'</section>'+
     '<section><h2>Starting in the next 4 weeks</h2>'+(nextL.length?'<ul>'+nextL.slice(0,6).map(li).join("")+'</ul>':'<div class="empty">Nothing starts in the next 4 weeks.</div>')+'</section>'}
 
@@ -98,7 +82,7 @@ function overview(){
     var a=ss.length?Math.min.apply(null,ss):null,b=ee.length?Math.max.apply(null,ee):null;if(a!=null){lo=Math.min(lo,a);hi=Math.max(hi,b)}rows.push({P:P,a:a,b:b})});
   lo=PR.monthStart?PR.monthStart(lo):lo;var span=hi-lo+1,X=function(d){return (d-lo)/span*100};
   var ticks="",grid="",d0=dt(lo),y=d0.getUTCFullYear(),mo=d0.getUTCMonth(),step=span>520?3:1,k=0;
-  for(var d=PR.dayOf(y,mo,1);d<=hi;){var o=dt(d);if(k%step===0)ticks+='<span style="left:'+X(d)+'%">'+MON[o.getUTCMonth()]+(o.getUTCMonth()===0||k===0?" "+String(o.getUTCFullYear()).slice(2):"")+'</span>';grid+='<i style="left:'+X(d)+'%"></i>';k++;mo++;if(mo>11){mo=0;y++}d=PR.dayOf(y,mo,1)}
+  for(var d=PR.dayOf(y,mo,1);d<=hi;){var o=dt(d);if(k%step===0)ticks+='<span style="left:'+X(d)+'%">'+(o.getUTCMonth()===0||k===0?(PR.lang==="zh"?PR.my(o.getUTCMonth(),o.getUTCFullYear()):MON[o.getUTCMonth()]+" "+String(o.getUTCFullYear()).slice(2)):MON[o.getUTCMonth()])+'</span>';grid+='<i style="left:'+X(d)+'%"></i>';k++;mo++;if(mo>11){mo=0;y++}d=PR.dayOf(y,mo,1)}
   var now='<i class="ov-now" style="left:'+X(TODAY)+'%" title="Today"></i>';
   var h='<section class="over"><h2>Roadmap overview</h2><p class="sub">Every project on one timeline. The darker part is the share of planned time already worked.</p><div class="ov-axis"><span></span><div class="ov-ticks">'+ticks+'</div></div>';
   rows.forEach(function(r){var P=r.P,hl=PR.health(P),pp=pctProject(P),bar="",txt="";
@@ -107,30 +91,22 @@ function overview(){
     else txt="Not scheduled yet";
     h+='<div class="ov-lane" data-proj="'+P.id+'" tabindex="0"><div class="ov-nm"><b>'+esc(P.name)+'</b><span class="badge '+hl.k+'">'+esc(hl.t)+'</span><small>'+esc(txt)+'</small></div><div class="ov-trk"><div class="ov-grid">'+grid+'</div>'+bar+now+'</div></div>'});
   return h+'</section>'}
-function renderPortfolio(){
-  var db=PR.db,h=db.projects.some(function(P){return P.items.length})?overview():"";h+='<div class="cards">';
-  db.projects.forEach(function(P){var k=PR.kpi(P),pp=pctProject(P),hl=PR.health(P),ss=[],ee=[];P.items.forEach(function(m){if(m.first!=null){ss.push(m.first);ee.push(m.last)}});
-    var a=ss.length?Math.min.apply(null,ss):null,b=ee.length?Math.max.apply(null,ee):null,span=a!=null?Math.max(b,TODAY)-Math.min(a,TODAY)+1:1,lo=a!=null?Math.min(a,TODAY):0;
-    var late=0,open=0;P.actions.forEach(function(x){if(x.status!=="Done"){open++;if(num(x.due)&&x.due<TODAY)late++}});
-    h+='<article class="card" data-proj="'+P.id+'" tabindex="0"><div class="ch"><div class="ring" style="--p:'+(pp||0)+'"><b>'+(pp==null?"-":pp+"%")+'</b></div><div style="min-width:0"><h3>'+esc(P.name)+'</h3><span class="badge '+hl.k+'" title="'+esc(hl.tip)+'">'+esc(hl.t)+'</span></div></div>'+
-      '<div class="kv"><div><b>'+k.n+'</b><span>'+esc(db.settings.itemLabel)+'s</span></div><div class="'+(k.del?"red":"")+'"><b>'+k.del+'</b><span>Late phases</span></div><div class="'+(late?"red":"")+'"><b>'+open+'</b><span>Open actions'+(late?" ("+late+" overdue)":"")+'</span></div></div>'+
-      '<div class="mini">'+(a!=null?'<i style="left:'+((a-lo)/span*100)+'%;width:'+Math.max(1.5,(b-a+1)/span*100)+'%"></i><u style="left:'+((TODAY-lo)/span*100)+'%"></u>':'')+'</div>'+
-      '<p class="sub">'+esc([a!=null?fmtY(a)+" to "+fmtY(b):"Not scheduled yet",P.site,P.owner].filter(Boolean).join("  |  "))+(k.bud?'<br>Budget '+esc(PR.money(k.bud))+(k.spent?", spent "+esc(PR.money(k.spent)):""):"")+'</p></article>'});
-  h+='<button class="card newc" id="newProj3"><b>+</b><span>New project</span></button></div>';
-  var od=[];db.projects.forEach(function(P){P.actions.forEach(function(x){if(x.status!=="Done"&&num(x.due)&&x.due<=TODAY+7)od.push({P:P,x:x})})});od.sort(function(a,b){return a.x.due-b.x.due});
-  if(od.length)h+='<section class="box"><h2>Actions due this week or overdue</h2><ul class="alist">'+od.slice(0,10).map(function(o){return '<li data-proj="'+o.P.id+'" data-act="1" tabindex="0"><span class="d'+(o.x.due<TODAY?" red":"")+'">'+fmt(o.x.due)+'</span><span><b>'+esc(o.x.text)+'</b> <span class="sub">('+esc(o.P.name)+(o.x.owner?", "+esc(o.x.owner):"")+')</span></span></li>'}).join("")+'</ul></section>';
-  $("#main").innerHTML=h;$("#legend").innerHTML="";
-  renderNN(db.projects.map(function(P){return {P:P}}))}
+PR.overview=overview;PR.renderNN=renderNN;
+function renderPortfolio(){PR.next.home()}
 
 /* ---------- gantt ---------- */
+/* a small project does not end in production */
+function rdy(P){return P&&P.kind==="small"?"Finished":"Ready for production"}
 function cells(id,name,du,s,f,pct,res){var w=function(v){return '<span>'+v+'</span>'};return '<div class="cols"><div class="c-id">'+id+'</div><div class="c-nm">'+name+'</div><div class="c-du">'+w(du)+'</div><div class="c-st">'+w(s)+'</div><div class="c-fi">'+w(f)+'</div><div class="c-pc">'+w(pct)+'</div><div class="c-rs" title="'+String(res).replace(/"/g,"&quot;")+'">'+w(res)+'</div></div>'}
 function renderTime(P){
-  var list=items(P);if(!list.length){$("#main").innerHTML='<div class="gp"><div class="empty" style="padding:18px">'+(P.items.length?"Nothing in this area.":'No '+esc(PR.db.settings.itemLabel.toLowerCase())+'s yet. Press <b>+ Add '+esc(PR.db.settings.itemLabel.toLowerCase())+'</b>.')+'</div></div>';return}
+  var list=items(P);if(!list.length){$("#main").innerHTML='<div class="gp"><div class="empty" style="padding:18px">'+(P.items.length?"Nothing in this area.":'No '+esc(PR.L(P).toLowerCase())+'s yet. Press <b>+ Add '+esc(PR.L(P).toLowerCase())+'</b>.')+'</div></div>';return}
   var rg=rangeOf(P,list),ppd=st.ppd,W=(rg.b-rg.a+6)*ppd+130,X=function(d){return (d-rg.a)*ppd},t1="",t2="",gl="",ms=months(rg);
-  if(ppd>=4){ms.forEach(function(m){var w=(PR.monthEnd(m.d)-m.d)*ppd;t1+='<span style="left:'+X(m.d)+'px;width:'+w+'px">'+MON[m.m]+" "+m.y+'</span>';gl+='<i style="left:'+X(m.d)+'px"></i>'});
+  if(ppd>=4){ms.forEach(function(m){var w=(PR.monthEnd(m.d)-m.d)*ppd;t1+='<span style="left:'+X(m.d)+'px;width:'+w+'px">'+PR.my(m.m,m.y)+'</span>';gl+='<i style="left:'+X(m.d)+'px"></i>'});
     for(var wk=PR.mondayOf(rg.a);wk<rg.b;wk+=7){if(wk<rg.a)continue;t2+='<span style="left:'+X(wk)+'px;width:'+7*ppd+'px">'+(ppd>=8?fmt(wk):dt(wk).getUTCDate())+'</span>'}}
   else{var qs={};ms.forEach(function(m){var q=Math.floor(m.m/3),key=m.y+"Q"+q;if(!qs[key]){qs[key]=1;var qa=PR.dayOf(m.y,q*3,1),qb=PR.dayOf(m.y,q*3+3,1);t1+='<span style="left:'+X(Math.max(qa,rg.a))+'px;width:'+(Math.min(qb,rg.b)-Math.max(qa,rg.a))*ppd+'px">Q'+(q+1)+" "+m.y+'</span>'}
-    t2+='<span style="left:'+X(m.d)+'px;width:'+(PR.monthEnd(m.d)-m.d)*ppd+'px">'+MON[m.m].charAt(0)+'</span>';gl+='<i style="left:'+X(m.d)+'px"></i>'})}
+    t2+='<span style="left:'+X(m.d)+'px;width:'+(PR.monthEnd(m.d)-m.d)*ppd+'px">'+(PR.lang==="zh"?String(m.m+1):MON[m.m].charAt(0))+'</span>';gl+='<i style="left:'+X(m.d)+'px"></i>'})}
+  if(ppd>=8){for(var dd=rg.a;dd<rg.b;dd++){if(!PR.cal.isWork(dd))gl+='<b class="we'+(PR.cal.holiday(dd)?" ho":"")+'" style="left:'+X(dd)+'px;width:'+ppd+'px"'+(PR.cal.holiday(dd)?' title="'+esc(PR.cal.holiday(dd))+'"':"")+'></b>'}}
+  else (PR.db.settings.holidays||[]).forEach(function(hd){if(hd.d>=rg.a&&hd.d<rg.b)gl+='<b class="we ho" style="left:'+X(hd.d)+'px;width:'+Math.max(2,ppd)+'px" title="'+esc(hd.name||"Holiday")+'"></b>'});
   var tx=X(TODAY+.5),rows="",id=0;
   list.forEach(function(m){id++;var col=!!st.collapsed[m.id],idx=m.ph.map(function(p,i){return i}).filter(function(i){return shown(P,i)});
     var dated=idx.filter(function(i){return num(m.ph[i].s)}),sa=dated.length?Math.min.apply(null,dated.map(function(i){return m.ph[i].s})):null,sb=dated.length?Math.max.apply(null,dated.map(function(i){return m.ph[i].e})):null;
@@ -144,20 +120,28 @@ function renderTime(P){
       rows+='<div class="r rp'+(has?"":" blank")+'" data-m="'+m.id+'" data-p="'+i+'">'+cells(id,'<i class="dot" style="background:#'+PR.pc(P,i)+'"></i><span>'+esc(ph.name)+'</span>'+(ph.crit?' <span class="cf">!</span>':""),
         has?dur(p.s,p.e):"",has?fmtP(p.s):"",has?fmtP(p.e):"",late?'<span class="pct-dl">Late</span>':(/^n\/a$/i.test(p.status||"")?"N/A":/^on hold$/i.test(p.status||"")?"Hold":c?'<span class="'+(c.est?"est":"")+'">'+c.v+"%</span>":""),esc(res))+'<div class="trk" style="width:'+W+'px">';
       if(has){var bw=Math.max(4,(p.e-p.s+1)*ppd-1),hold=/^on hold$/i.test(p.status||"");
-        rows+='<button class="bar'+(ph.crit?" crit":"")+(hold?" hold":"")+'" data-m="'+m.id+'" data-p="'+i+'" style="left:'+X(p.s)+'px;width:'+bw+'px;background:#'+PR.pc(P,i)+'" aria-label="'+esc(m.name+", "+ph.name)+'">'+(c&&c.v?'<span class="pg" style="width:'+c.v+'%"></span>':"")+'</button>'+
+        var brk=PR.links.broken(P,m,i).length;rows+='<button class="bar'+(ph.crit?" crit":"")+(hold?" hold":"")+(brk?" brk":"")+'" data-m="'+m.id+'" data-p="'+i+'" style="left:'+X(p.s)+'px;width:'+bw+'px;background:#'+PR.pc(P,i)+'" aria-label="'+esc(m.name+" · "+ph.name)+'">'+(c&&c.v?'<span class="pg" style="width:'+c.v+'%"></span>':"")+'</button>'+
           (num(p.bs)&&num(p.be)?'<span class="bbar" title="Baseline '+fmt(p.bs)+' to '+fmt(p.be)+'" style="left:'+X(p.bs)+'px;width:'+Math.max(3,(p.be-p.bs+1)*ppd-1)+'px"></span>':"")+
           '<span class="blab" style="left:'+(X(p.s)+bw+5)+'px">'+esc(p.co||p.exec||"")+'</span>'}
       rows+='</div></div>'});
     if(m.stop){id++;rows+='<div class="r rs" data-m="'+m.id+'">'+cells(id,"Production stop",m.stop.w+" wks",fmtP(m.stop.s),fmtP(m.stop.e),m.stopNow?'<span class="pct-dl">Now</span>':"",esc(m.out||""))+
       '<div class="trk" style="width:'+W+'px"><button class="stp" data-m="'+m.id+'" data-stop="1" style="left:'+X(m.stop.s)+'px;width:'+Math.max(4,(m.stop.e-m.stop.s+1)*ppd-1)+'px" aria-label="Production stop"></button></div></div>'}
-    if(m.ready!=null&&sb!=null){id++;rows+='<div class="r rm" data-m="'+m.id+'">'+cells(id,"Ready for production","0 days",fmtP(m.ready),fmtP(m.ready),m.ready<TODAY?"100%":"0%","")+
-      '<div class="trk" style="width:'+W+'px"><button class="msd" data-m="'+m.id+'" data-rd="1" style="left:'+X(m.ready+.5)+'px" aria-label="Ready for production"></button><span class="blab" style="left:'+(X(m.ready+.5)+11)+'px">'+fmt(m.ready)+'</span></div></div>'}});
-  var head='<div class="gh"><div class="cols"><div class="c-id">#</div><div class="c-nm">Phase</div><div class="c-du">Duration</div><div class="c-st">Start</div><div class="c-fi">Finish</div><div class="c-pc">% done</div><div class="c-rs">Executed by</div></div><div class="ts" style="width:'+W+'px"><div class="t1">'+t1+'</div><div class="t2">'+t2+'</div>'+(TODAY>=rg.a&&TODAY<rg.b?'<div class="tdl" style="left:'+tx+'px" title="Today"></div>':"")+'</div></div>';
+    if(m.ready!=null&&sb!=null){id++;rows+='<div class="r rm" data-m="'+m.id+'">'+cells(id,rdy(P),"0 days",fmtP(m.ready),fmtP(m.ready),m.ready<TODAY?"100%":"0%","")+
+      '<div class="trk" style="width:'+W+'px"><button class="msd" data-m="'+m.id+'" data-rd="1" style="left:'+X(m.ready+.5)+'px" aria-label="'+rdy(P)+'"></button><span class="blab" style="left:'+(X(m.ready+.5)+11)+'px">'+fmt(m.ready)+'</span></div></div>'}});
+  var head='<div class="gh"><div class="cols"><div class="c-id">#</div><div class="c-nm">Phase</div><div class="c-du">'+(PR.cal.work()?"Work days":"Duration")+'</div><div class="c-st">Start</div><div class="c-fi">Finish</div><div class="c-pc">% done</div><div class="c-rs">Executed by</div></div><div class="ts" style="width:'+W+'px"><div class="t1">'+t1+'</div><div class="t2">'+t2+'</div>'+(TODAY>=rg.a&&TODAY<rg.b?'<div class="tdl" style="left:'+tx+'px" title="Today"></div>':"")+'</div></div>';
   var keepY=$("#gp")?$("#gp").scrollTop:0,keepX=$("#gp")&&st._keepX!=null?st._keepX:null;
   $("#main").innerHTML='<div class="gp" id="gp"><div class="gx" style="width:max-content">'+head+'<div class="gb"><div class="gl" id="gl" style="width:'+W+'px">'+gl+(TODAY>=rg.a&&TODAY<rg.b?'<i class="now" style="left:'+tx+'px"></i>':"")+'</div>'+rows+'</div></div></div>';
   var gp=$("#gp"),colsW=gp.querySelector(".gh .cols").getBoundingClientRect().width;$("#gl").style.left=colsW+"px";
   gp.scrollTop=keepY;gp.scrollLeft=keepX!=null?keepX:Math.max(0,tx-(gp.clientWidth-colsW)*.25);st._keepX=null;
-  gp.addEventListener("scroll",function(){st._sx=gp.scrollLeft});wireDrag(P)}
+  gp.addEventListener("scroll",function(){st._sx=gp.scrollLeft});if(!PR.next.phone())wireDrag(P);if(st.links)drawLinks(P)}
+/* arrows from a phase to the phases that wait for it */
+function drawLinks(P){var gb=$("#gp .gb"),gl=$("#gl");if(!gb||!gl)return;var o=gl.getBoundingClientRect(),H=gb.scrollHeight,paths="";
+  P.items.forEach(function(m){m.ph.forEach(function(q,k){PR.links.preds(P,m,k).forEach(function(r){var a=$('#gp .bar[data-m="'+r.m.id+'"][data-p="'+r.k+'"]'),b=$('#gp .bar[data-m="'+m.id+'"][data-p="'+k+'"]');if(!a||!b)return;
+    var A=a.getBoundingClientRect(),B=b.getBoundingClientRect(),x1=A.right-o.left,y1=A.top+A.height/2-o.top,x2=B.left-o.left,y2=B.top+B.height/2-o.top,bad=PR.links.broken(P,m,k).indexOf(r)>=0||PR.links.broken(P,m,k).some(function(z){return z.m===r.m&&z.k===r.k});
+    var xm=Math.max(x1+6,Math.min(x2-6,x1+10));if(x2-6<x1+6)xm=x1+6;
+    paths+='<path class="'+(bad?"bad":"")+'" d="M'+x1+' '+y1+' H'+xm+' V'+(y2+(y2>y1?-6:6)*0)+' H'+(x2-2)+'" marker-end="url(#ah'+(bad?"b":"")+')"/>'})})});
+  if(!paths)return;var sv=document.createElementNS("http://www.w3.org/2000/svg","svg");sv.setAttribute("class","lk");sv.setAttribute("width",gl.style.width);sv.setAttribute("height",H);sv.style.left=gl.style.left;
+  sv.innerHTML='<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="hd"/></marker><marker id="ahb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="hd bad"/></marker></defs>'+paths;gb.appendChild(sv)}
 /* drag a bar to move it, drag its edges to change the dates.
    Mouse and pen: drag at once. Touch (iPad, phone): press and hold the bar for a moment, then drag; a quick swipe still scrolls. */
 function wireDrag(P){
@@ -191,11 +175,11 @@ PR.alignGantt=function(){var gp=$("#gp"),gl=$("#gl");if(!gp||!gl)return;var c=gp
 (function(){var t=null,w=innerWidth;function on(){clearTimeout(t);t=setTimeout(function(){PR.alignGantt();if(innerWidth!==w){w=innerWidth;PR.hideTip()}},120)}addEventListener("resize",on);addEventListener("orientationchange",on)})();
 
 /* ---------- phase matrix ---------- */
-function renderMatrix(P){var list=items(P),idx=P.phases.map(function(p,i){return i}).filter(function(i){return shown(P,i)});
-  var head='<tr><th class="mn">'+esc(PR.db.settings.itemLabel)+'</th>'+idx.map(function(i){return '<th style="background:#'+PR.pc(P,i)+';color:#'+PR.pt(P,i)+'">'+esc(P.phases[i].short)+(P.phases[i].crit?" !":"")+'</th>'}).join("")+'</tr>';
+function renderMatrix(P){var gis=PR.gateIssues(P),list=items(P),idx=P.phases.map(function(p,i){return i}).filter(function(i){return shown(P,i)});
+  var head='<tr><th class="mn">'+esc(PR.L(P))+'</th>'+idx.map(function(i){return '<th style="background:#'+PR.pc(P,i)+';color:#'+PR.pt(P,i)+'">'+esc(P.phases[i].short)+(P.phases[i].crit?" !":"")+'</th>'}).join("")+'</tr>';
   var body=list.map(function(m){return '<tr><td class="mn" data-m="'+m.id+'"><b>'+esc(m.name)+'</b><br><span style="color:var(--muted)">'+esc(m.loc)+'</span></td>'+idx.map(function(i){var p=m.ph[i],k=PR.phStat(p);
-    var t=k==="na"?"N/A":num(p.s)?fmt(p.s)+(p.e!==p.s?"<br>"+fmt(p.e):""):"&mdash;";return '<td class="c" data-m="'+m.id+'" data-p="'+i+'"><div class="'+k+'">'+t+'</div></td>'}).join("")+'</tr>'}).join("");
-  $("#main").innerHTML=list.length?'<div class="mx"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>':'<div class="mx"><div class="empty" style="padding:18px">No '+esc(PR.db.settings.itemLabel.toLowerCase())+'s yet.</div></div>'}
+    var t=k==="na"?"N/A":num(p.s)?fmt(p.s)+(p.e!==p.s?"<br>"+fmt(p.e):""):"&mdash;",gi=gis.filter(function(g){return g.m===m&&g.k===i});return '<td class="c" data-m="'+m.id+'" data-p="'+i+'"'+(gi.length?' title="'+esc(gi.map(function(g){return g.text}).join("\n"))+'"':"")+'><div class="'+k+(gi.length?" gw":"")+'">'+t+'</div></td>'}).join("")+'</tr>'}).join("");
+  $("#main").innerHTML=list.length?'<div class="mx"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>':'<div class="mx"><div class="empty" style="padding:18px">No '+esc(PR.L(PR.P()).toLowerCase())+'s yet.</div></div>'}
 
 /* ---------- line stops ---------- */
 function renderStops(P){var list=items(P).filter(function(m){return m.stop}).sort(function(a,b){return a.stop.s-b.stop.s}),none=items(P).filter(function(m){return !m.stop}).map(function(m){return m.name});
@@ -242,10 +226,10 @@ function renderActions(P){
 /* ---------- legend ---------- */
 function renderLegend(P){var h="";
   if(st.view==="stops")h='<span><i class="dot" style="background:var(--red)"></i>Production stop window</span><span><i class="dot" style="background:var(--today);width:3px"></i>Today</span>';
-  else if(st.view==="actions"||st.view==="table"){$("#legend").innerHTML=st.view==="table"?'<span>Changes are kept as you type and saved to the Excel file automatically.</span>':"";return}
+  else if(PR.isReg(st.view)||st.view==="table"){$("#legend").innerHTML=st.view==="table"?'<span>Changes are kept as you type and saved to the Excel file automatically.</span>':"";return}
   else{if(PR.STY()==="classic"){var seen={};P.phases.forEach(function(p,i){if(!shown(P,i))return;var k=p.crit?"Critical":(p.stage||"Other");if(seen[k])return;seen[k]=1;h+='<span><i class="dot" style="background:#'+PR.pc(P,i)+'"></i>'+esc(k)+(p.crit?" ("+esc(p.name)+")":"")+'</span>'})}
     else h=P.phases.map(function(p,i){return shown(P,i)?'<span><i class="dot" style="background:#'+PR.pc(P,i)+'"></i>'+esc(p.name)+(p.crit?" (critical)":"")+'</span>':""}).join("");
-    h+=st.view==="gantt"?'<span><i class="dot" style="background:var(--sum)"></i>Summary</span><span><i class="dot" style="background:var(--ms);transform:rotate(45deg)"></i>Ready for production</span><span><i class="dot" style="background:var(--red)"></i>Production stop</span><span><i class="dot" style="background:#BFBFBF;height:4px;margin-top:3px"></i>Baseline</span><span>Dark line in a bar = % done (italic % = share of planned time passed)</span><span>Drag a bar to move it, drag its ends to change the dates (on a tablet: press and hold, then drag)</span>':'<span>Green = done, yellow = now, red = late, grey = on hold</span>'}
+    h+=st.view==="gantt"?'<span><i class="dot" style="background:var(--sum)"></i>Summary</span><span><i class="dot" style="background:var(--ms);transform:rotate(45deg)"></i>'+rdy(P)+'</span><span><i class="dot" style="background:var(--red)"></i>Production stop</span><span><i class="dot" style="background:#BFBFBF;height:4px;margin-top:3px"></i>Baseline</span><span>Dark line in a bar = % done (italic % = share of planned time passed)</span><span>Drag a bar to move it, drag its ends to change the dates (on a tablet: press and hold, then drag)</span>':'<span>Green = done, yellow = now, red = late, grey = on hold</span>'}
   $("#legend").innerHTML=h}
 
 /* ---------- welcome ---------- */
@@ -258,10 +242,10 @@ function demoSvg(){
   return h}
 function renderWelcome(){
   $("#projHead").hidden=true;$("#ribbon").hidden=true;$("#nn").innerHTML="";$("#legend").innerHTML="";$("#warn").innerHTML="";$("#crumb").innerHTML="<b>Welcome</b>";
-  var hint=PR.store.fsa?"":'<p class="sub">This browser cannot save into a file on its own. Save downloads the Excel file, and Open Excel loads it back. For automatic saving use Chrome or Edge on a computer.</p>';
+  var hint=PR.store.fsa?"":'<p class="sub">This browser cannot save into a file on its own. Save downloads the Excel file, and Open Excel file loads it back. For automatic saving use Chrome or Edge on a computer.</p>';
   $("#main").innerHTML='<div class="welcome"><div class="wl"><div><h2>Plan every project from URS to release.</h2><p class="lead">Equipment and facility projects, phase by phase: procurement, FAT, installation, IQ, OQ and PQ. Your plan lives in one master Excel file on your own device. Nothing is uploaded.</p>'+
-    '<div class="wbtns"><button class="tb pri big" id="wNew">Start a new project</button><button class="tb big" id="wOpen">Open my Excel file</button><button class="tb big" id="wSample">See a sample</button></div>'+hint+'</div><div class="demo" aria-hidden="false"><div class="dh"><i></i><i></i><i></i></div>'+demoSvg()+'</div></div>'+
-    '<div class="wfoot"><div><b>1. Add the work</b><span>Create a project, then add each machine or work package. Phases come from a pharma library you can edit.</span></div><div><b>2. Plan it on the Gantt</b><span>Drag bars to move them and pull their ends to change the dates. Add teams, companies and a production stop.</span></div><div><b>3. Save once</b><span>The first Save creates the master Excel file. After that the app saves into it every few seconds.</span></div><div><b>4. Share it</b><span>Export to PDF, PowerPoint or a web page. Pick one project, some machines, or everything.</span></div></div></div>'}
+    '<div class="wbtns"><button class="tb pri big" id="wNew">Start a new project</button><button class="tb big" id="wOpen">Open the master Excel file</button><button class="tb big" id="wImp">Import a plan from Excel</button><button class="tb big" id="wsConnect">Connect my projects folder</button><button class="tb big" id="wBring">Copy from another version</button><button class="tb big" id="wSample">See a sample</button></div>'+hint+'</div><div class="demo" aria-hidden="false"><div class="dh"><i></i><i></i><i></i></div>'+demoSvg()+'</div></div>'+
+    '<div class="wfoot"><div><b>1. Add the work</b><span>Create a project, then add each machine or work package. Phases come from a pharma library you can edit.</span></div><div><b>2. Plan it on the Gantt</b><span>Drag bars to move them and pull their ends to change the dates. Add teams, companies and a production stop.</span></div><div><b>3. Save once</b><span>The first Save creates the master Excel file. After that the app saves into it every few seconds.</span></div><div><b>4. Let it read your files</b><span>Connect one folder. Each project gets a subfolder: drop a quotation, a PO, a schedule or minutes there and the app suggests the updates. Meetings and the year showcase are built in.</span></div></div></div>'}
 
 /* ---------- tooltip ---------- */
 var tip=null;
@@ -271,26 +255,27 @@ PR.hideTip=function(){tip=tip||$("#tip");tip.hidden=true};
 document.addEventListener("mousemove",function(ev){var t=ev.target.closest&&ev.target.closest(".bar,.stp,.msd,.sbar");if(!t||!PR.P()||(ev.buttons&&t.classList.contains("bar"))){if(!ev.buttons)PR.hideTip();return}
   var P=PR.P(),m=PR.findItem(P,t.dataset.m);if(!m){PR.hideTip();return}
   if(t.dataset.stop)return PR.showTip('<b>'+esc(m.name)+' · production stop</b><div class="r2">'+fmt(m.stop.s)+' → '+fmtY(m.stop.e)+' · '+m.stop.w+' weeks</div><div class="r2">'+esc(m.out||"")+'</div>',ev);
-  if(t.dataset.rd)return PR.showTip('<b>'+esc(m.name)+'</b><div class="r2">Ready for production '+fmtY(m.ready)+'</div>',ev);
+  if(t.dataset.rd)return PR.showTip('<b>'+esc(m.name)+'</b><div class="r2">'+rdy(P)+' '+fmtY(m.ready)+'</div>',ev);
   if(t.classList.contains("sbar"))return PR.showTip('<b>'+esc(m.name)+'</b><div class="r2">'+fmtY(m.first)+' → '+fmtY(m.last)+'</div><div class="r2">'+esc(m.statusText)+'</div>',ev);
   var i=+t.dataset.p,p=m.ph[i],ph=P.phases[i];
-  PR.showTip('<b>'+esc(m.name)+' · '+esc(ph.name)+(ph.crit?" (critical)":"")+'</b><div class="r2">'+fmt(p.s)+' → '+fmtY(p.e)+' · '+dur(p.s,p.e)+'</div><div class="r2">'+esc([p.exec,p.co].filter(Boolean).join(" · ")||"Who: not set")+'</div><div class="r2">'+esc(p.teams.join(", ")||"Teams: not set")+'</div>'+(p.status?'<div class="r2">Status: '+esc(p.status)+'</div>':"")+(p.ref?'<div class="r2">Ref: '+esc(p.ref)+'</div>':""),ev)});
+  PR.showTip('<b>'+esc(m.name)+' · '+esc(ph.name)+(ph.crit?" (critical)":"")+'</b><div class="r2">'+fmt(p.s)+' → '+fmtY(p.e)+' · '+dur(p.s,p.e)+'</div><div class="r2">'+esc([p.exec,p.co].filter(Boolean).join(" · ")||"Who: not set")+'</div><div class="r2">'+esc(p.teams.join(", ")||"Teams: not set")+'</div>'+(p.status?'<div class="r2">Status: '+esc(p.status)+'</div>':"")+(p.ref?'<div class="r2">Ref: '+esc(p.ref)+'</div>':"")+PR.links.preds(P,m,i).map(function(r){return '<div class="r2">Waits for '+esc(PR.links.label(P,r.m===m?null:r.m,r.k))+(r.lag?" + "+r.lag+" work days":"")+'</div>'}).join("")+(PR.links.broken(P,m,i).length?'<div class="r2 red">Starts before what it waits for ends</div>':""),ev)});
 document.addEventListener("scroll",function(){PR.hideTip()},true);
 
 /* ---------- render everything ---------- */
 PR.renderMain=function(){
   var P=PR.P();
   if(!PR.db.projects.length){renderWelcome();return}
+  if(P&&st.view==="brief"&&!PR.next.phone())st.view=PR.next.homeView(P);if(P&&P.kind==="small"&&(st.view==="matrix"||st.view==="stops"))st.view="gantt";
   $("#projHead").hidden=false;PR.renderHead();PR.renderRibbon();
   if(st.view==="portfolio"||!P){st.view="portfolio";PR.renderHead();PR.renderRibbon();renderPortfolio();return}
-  var w=P.warnings||PR.warnings||[];
-  renderNN([{P:P}]);if(st.view==="actions"||st.view==="table"||st.view==="stops")$("#nn").innerHTML="";
-  if(st.view==="gantt")renderTime(P);else if(st.view==="matrix")renderMatrix(P);else if(st.view==="stops")renderStops(P);else if(st.view==="table")renderTable(P);else renderActions(P);
+if(st.view==="brief"){$("#nn").innerHTML="";$("#legend").innerHTML="";PR.next.brief(P);return}
+  renderNN([{P:P}]);if(PR.next.phone()||PR.isReg(st.view)||st.view==="table"||st.view==="stops")$("#nn").innerHTML="";
+  if(st.view==="gantt")renderTime(P);else if(st.view==="matrix")renderMatrix(P);else if(st.view==="stops")renderStops(P);else if(st.view==="table")renderTable(P);else if(st.view==="files")PR.renderFiles(P);else if(st.view==="meet")PR.renderMeet(P);else if(PR.isReg(st.view))PR.renderRegister(P,st.view);else{st.view="gantt";renderTime(P)}
   renderLegend(P)};
 PR.renderAll=function(){
   PR.db.projects.forEach(PR.derive);
   if(PR.db.projects.length&&!PR.P()&&st.view!=="portfolio")st.projId=PR.db.projects[0].id;
-  renderSide();PR.renderMain();PR.renderWarn()};
+  renderSide();PR.renderMain();PR.renderWarn();if(PR.paintBell)PR.paintBell();if(PR.paintScan)PR.paintScan();if(PR.paintMeet)PR.paintMeet()};
 PR.renderWarn=function(){var w=PR.warnings||[];$("#warn").innerHTML=w.length?'<div class="warn"><b>'+w.length+' cell'+(w.length>1?"s":"")+' could not be read:</b><ul>'+w.slice(0,12).map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+(w.length>12?"<li>and "+(w.length-12)+" more</li>":"")+'</ul><button class="tb" id="dismissWarn">Dismiss</button></div>':""};
 PR.msg=function(t,kind){var n=$("#note");n.textContent=t;n.className="note"+(kind?" "+kind:"");n.hidden=!t};
 })();
